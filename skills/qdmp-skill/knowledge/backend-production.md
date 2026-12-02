@@ -4,7 +4,7 @@ Agent 负责识别范围、补齐配置和上线验收。CLI 执行构建、打�
 
 ## 初始化与配置
 
-旧项目先按 [旧项目迁移](./project-workflows.md#旧项目强制迁移) 处理。已有纯前端项目明确需要新增后端时，在项目根目录执行 `qdmp-cli backend init --runtime go --json`，保留已有后端实现。后端部署前检查实际使用的 CLI 是否支持 `qdmp-cli backend deploy --help`。不支持时，使用指定的研发 CLI 或升级到支持该命令的版本后复检。旧 CLI 的限制不阻断配置引导。
+旧项目先按 [旧项目迁移](./project-workflows.md#旧项目强制迁移) 处理。已有纯前端项目明确需要新增后端时，在项目根目录执行 `qdmp-cli backend init --runtime go --json`，保留已有后端实现。生产后端 ZIP 上传和部署使用 CLI 0.1.41 或更新的稳定版，通过 Skill 的 `scripts/check-cli.mjs` 核对 npm 最新版，再用帮助核对本次所需的 `backend upload` 或 `backend deploy` 命令。
 
 后端发布支持 Go 和 Node.js 22。Go 使用 1.24 或更新版本，并按项目的单入口契约验证。Node 使用 Node 22 和下文的配置加载契约。其他 runtime 的发布限制单独报告，保留现有业务语言。
 
@@ -50,7 +50,9 @@ helper 导出配置对象：生产优先读取同目录 `.qdmp-runtime-config.js
 
 ## 正式发布与 master 合并
 
-发布前读取 [后端 MCP 工具契约](../references/backend-mcp.md)，实际工具 schema 优先于文档中的简写。凭据从本地配置读取，禁止放入 shell 参数、日志、说明或 Git。`qdmp-cli upload` 是前端上传；后端使用 `qdmp-cli backend deploy`。
+发布前读取 [后端 MCP 与归档上传契约](../references/backend-mcp.md)。后端归档上传和 MCP 调用由 CLI 使用生产开放平台登录 JWT 完成。AppSecret 从受保护的项目配置读取，用于后端运行配置。收到 `auth_required` 时，按[对话登录](./agent-login.md)执行 `qdmp-cli login --agent --env prod`，登录成功后重试原命令。
+
+普通前端上传使用 `qdmp-cli upload`。仅上传后端 ZIP 时用 `qdmp-cli backend package --json` 生成归档和 SHA-256，再按[归档上传](../references/backend-mcp.md#归档上传)调用 `qdmp-cli backend upload`。收到 `uploaded=true` 后报告上传结果。正式后端部署使用 `qdmp-cli backend deploy`，继续核对 Pipeline 和运行版本。
 
 ### 自动部署命令
 
@@ -94,7 +96,7 @@ qdmp-cli backend deploy --archive <同一ZIP> --sha256 <同一SHA256> --version 
 
 已有收集授权时，按下面的验收证据记录本任务的部署节点。发布或验收返回明确错误时记录 `failed`；部署已触发、验收尚未完成时记录 `blocked`；证据齐备后记录 `succeeded`。沿用任务开始时的 `invocation_id`，只提交脱敏结果摘要。
 
-发布后在项目根目录运行 `qdmp-cli backend inspect --version <本次发布版本> --json`。CLI 自行从受保护配置读取凭据，只访问固定的正式 GitLab 和 Aliyun MCP 端点，返回筛选后的 Pipeline 和运行版本证据。Agent 请求已实现的健康接口并核对各项验收结果。CLI 不支持 `inspect` 时，检查已安装版本并使用支持该命令的 CLI。生产凭据只通过 CLI 的已实现命令使用，禁止临时写脚本读取 AppSecret、将其放入宿主工具参数，或因自动审批拒绝而改用其他传输方式。发布完成必须同时具备以下证据：
+发布后在项目根目录运行 `qdmp-cli backend inspect --version <本次发布版本> --json`。CLI 从项目配置读取 AppID，校验生产开放平台登录态，访问固定的正式 GitLab 和 Aliyun MCP 端点并返回筛选后的 Pipeline 和运行版本证据。Agent 请求已实现的健康接口并核对各项验收结果。CLI 不支持 `inspect` 时，检查已安装版本并使用支持该命令的 CLI。生产验收的凭据由 CLI 处理，禁止通过临时脚本或宿主工具参数转发生产 AppSecret。发布完成必须同时具备以下证据：
 
 - 本次 Pipeline 的 `build` 和 `deploy` Job 成功。
 - 正式部署的两个新副本均 Ready。可用同一次成功的 deploy Job 中目标为 2 个副本的记录，以及最终 `kubectl rollout status` 成功记录作为证据。只有中间的 `1/2 updated` 或 `1/2 available` 时仍待验收。
