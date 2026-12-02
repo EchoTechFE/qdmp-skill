@@ -18,7 +18,7 @@ allowed-tools: [Bash, Read, Write, Edit, Glob, Grep, AskUserQuestion, Skill, Age
 
 ## 启动先检查 Skill 更新
 
-其他任务先运行 `node <实际 Skill 目录>/scripts/ensure-current.mjs ensure --host <实际宿主> --cwd <实际工作目录> --skill-dir <实际 Skill 目录> --loaded-version 1.1.21`。宿主用 `codex`、`claude-code` 或 `qoder`，目录均用现有的绝对路径。保留本条指令里的版本，它表示当前会话读取的 Skill 版本。只读任务改用 `diagnose`。PATH 找不到 Node 时用实际宿主或版本管理器提供的 Node 可执行文件。检查目标取官方仓库已发布的最高稳定 GitHub Release（`vX.Y.Z`）。
+其他任务先运行 `node <实际 Skill 目录>/scripts/ensure-current.mjs ensure --host <实际宿主> --cwd <实际工作目录> --skill-dir <实际 Skill 目录> --loaded-version 1.1.22`。宿主用 `codex`、`claude-code` 或 `qoder`，目录均用现有的绝对路径。保留本条指令里的版本，它表示当前会话读取的 Skill 版本。只读任务改用 `diagnose`。PATH 找不到 Node 时用实际宿主或版本管理器提供的 Node 可执行文件。检查目标取官方仓库已发布的最高稳定 GitHub Release（`vX.Y.Z`）。
 
 同一宿主只保留一个启用的用户级 QDMP 渠道。优先使用已验证的新版安装，其余情况只更新当前加载的渠道。待当前会话实际加载已发布新版且内容校验通过后，脚本再停用重复入口。停用复验通过后删除本次清理的临时备份。
 
@@ -222,6 +222,7 @@ questions:
 | 全栈发布、前后端一起上线 | 流程四：核对两侧有效，后端通过 Skill 验收后再前端上传/提审 |
 | 初始化后端、生成稳定后端模板 | `qdmp-cli backend init --runtime go`，见 backend-production.md |
 | 部署后端、发版后端、后端上线、只部署后端、后端 release | 操作 1: publish（仅后端）                           |
+| 仅上传后端 ZIP、上传后端归档 | 按[归档上传](./references/backend-mcp.md#归档上传)预检并执行 `qdmp-cli backend upload` |
 | 上传小程序、上传前端（普通上传）                                        | 流程四：仅前端，构建后执行 `qdmp-cli upload` |
 | 部署前端、前端上线、只部署前端                                          | 流程四：打包部署（仅前端，见 project-workflows.md） |
 | 查看版本、版本列表、版本历史、发布记录                                 | 操作 2: versions                                    |
@@ -349,7 +350,7 @@ Agent 对话中需要登录或用户要求登录时，先读 [Agent 对话登录
 | `qdmp-cli create <项目名>` / `qdmp-cli create <项目名> -t default` | 创建全栈项目，检查实际生成结果 |
 | `qdmp-cli backend init --runtime go --json` | 为已迁移的新结构纯前端添加官方 Go 后端；已有后端时拒绝覆盖 |
 | `qdmp-cli backend package --json` | 独立构建与打包检查 |
-| `qdmp-cli backend upload --archive <zip> --sha256 <摘要> --version <版本> --json` | 同字节上传 temp-diff / 正式版本 |
+| `qdmp-cli backend upload --archive <zip> --sha256 <摘要> --version <版本> --json` | CLI 0.1.41 起使用生产登录 JWT 上传归档 |
 | `qdmp-cli backend deploy --description "<说明>" --json` | 构建并发布后端，Agent 继续完成上线验收 |
 | `qdmp-cli backend deploy --review --description "<说明>" --json` | 可选：构建后仅返回脱敏 diff 和继续参数，不发布；完整流程见 backend-production.md |
 | `qdmp-cli config init --json` | 低层配置初始化；旧项目仍须完成目录、公开配置和 EMP 前端迁移，后端 readiness 单独报告 |

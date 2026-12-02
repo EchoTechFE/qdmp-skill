@@ -67,7 +67,7 @@
 
 `qdmp_gitlab_pipeline_status` 在成功时会更新日志并自动合并分支，具有写入副作用。对已授权的发布或回滚，默认间隔 10 秒、最多 60 次跟踪；失败读取本次 `pipeline_logs`，超时保留版本和制品摘要，不重放 publish。
 
-CLI deploy 成功仅返回 Pipeline 事实和 acceptance_required，不自动调用 Aliyun/K8s。Agent 继续使用宿主 MCP 收集实际部署版本、Job/副本和生产日志，并验证真实健康接口。成功判定按 [上线验收](./backend-production.md#上线验收与失败处理)：build 与 deploy Job 成功、两个新副本 Ready、再次查询的运行版本匹配，且已实现的健康和就绪接口通过。总状态 success、镜像 tag 或单个旧副本响应均不能单独证明上线完成。
+CLI deploy 返回 `acceptance_required` 后，使用 `qdmp-cli backend inspect --version <本次发布版本> --json` 查询 Pipeline 和运行版本。按 [上线验收](./backend-production.md#上线验收与失败处理) 确认 build 和 deploy Job 成功、两个新副本 Ready、运行版本匹配，以及已实现的健康和就绪接口通过。
 
 ---
 
@@ -96,11 +96,11 @@ CLI deploy 成功仅返回 Pipeline 事实和 acceptance_required，不自动调
 
 ## 操作 2: versions（查看版本历史）
 
-**Step 1**: 读取项目配置
+**Step 1**: 核对目标 AppID 和开放平台登录态，凭据要求见 [MCP 连接与凭据](../references/backend-mcp.md#连接与凭据)。
 
 **Step 2**: 并行调用
-- `qdmp_gitlab_list_versions(appId, appSecret)`
-- `qdmp_k8s_deployed_version(appId, appSecret)` → 标注 `◀ 部署镜像版本`，健康状态另行验收
+- `qdmp_gitlab_list_versions(appId, token)`
+- `qdmp_k8s_deployed_version(appId, token)` → 标注 `◀ 部署镜像版本`，健康状态另行验收
 
 **Step 3**: 格式化展示
 ```
@@ -113,7 +113,7 @@ CLI deploy 成功仅返回 Pipeline 事实和 acceptance_required，不自动调
   修复商品列表翻页时闪白问题
 ```
 
-**Step 4**: 可选查看详情 → 调用 `qdmp_gitlab_get_version(appId, appSecret, version)`
+**Step 4**: 可选查看详情 → 调用 `qdmp_gitlab_get_version(appId, token, version)`
 
 ---
 
@@ -127,7 +127,7 @@ CLI deploy 成功仅返回 Pipeline 事实和 acceptance_required，不自动调
 
 **Step 4**: 明确展示 `vX.Y.Z → vA.B.C`；目标和回滚授权已有明确证据时直接继续，缺少决定时在此取得一次确认
 
-**Step 5**: 调用 `qdmp_gitlab_rollback(appId, appSecret, version)`
+**Step 5**: 调用 `qdmp_gitlab_rollback(appId, token, version)`
 
 **Step 6**: 执行"Pipeline 状态跟踪"子流程
 
@@ -154,7 +154,7 @@ options:
 
 时间范围：最近 30 分钟（推荐）/ 1 小时 / 24 小时 / 自定义
 
-**Step 4**: 调用 `qdmp_k8s_logs(appId, appSecret, environment="production", type, duration)`
+**Step 4**: 调用 `qdmp_k8s_logs(appId, token, environment="production", type, duration)`
 - 启动/运行日志 → `type="startup"`
 - 请求日志 → `type="all"`
 - 错误日志 → `type="error"`

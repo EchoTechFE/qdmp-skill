@@ -4,7 +4,7 @@
 
 与 **[SKILL.md](../SKILL.md)** 的关系：
 
-- **Step 0** 会从项目根目录的 **`qdmp-config.json`** 读取 `appId`、`appSecret`，用于小程序发版、MCP 等流程；调用 **Auth `/auth/v1/token`** 时通常也使用平台下发的同一套应用凭证（是否完全一致以开放平台说明为准）。
+- **Step 0** 从项目根目录受保护的 **`qdmp-config.json`** 读取应用的 `appId` 和 `appSecret`，供业务后端调用 **Auth `/auth/v1/token`**。后端发布使用 CLI 的开放平台登录态，见[后端发布与验收](./backend-production.md)。
 - Skill 中的 **publish / upload / 回滚** 等操作**不会**自动替你调开放平台业务 API；联调接口属于开发任务，由你在前端或 `backend/` 内发起请求。
 - 用户未明确要求发版、部署时，助手**不得**因「写了 API 调用代码」而自动触发 Skill 里的部署流程（见 SKILL 中「后端服务操作路由」与操作触发约束）。
 
