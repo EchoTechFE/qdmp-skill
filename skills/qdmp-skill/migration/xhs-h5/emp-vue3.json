@@ -50,6 +50,42 @@
     "canvas": [
       "canvas",
       "drawing"
+    ],
+    "body": [
+      "view",
+      ""
+    ],
+    "div": [
+      "view",
+      ""
+    ],
+    "article": [
+      "view",
+      ""
+    ],
+    "footer": [
+      "view",
+      ""
+    ],
+    "aside": [
+      "view",
+      ""
+    ],
+    "h3": [
+      "text",
+      "subheading"
+    ],
+    "span": [
+      "text",
+      ""
+    ],
+    "strong": [
+      "text",
+      ""
+    ],
+    "small": [
+      "text",
+      ""
     ]
   },
   "isolatedCacheKeys": [

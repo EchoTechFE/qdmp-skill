@@ -33,11 +33,27 @@ flowchart LR
 | `qdmp-api-rules` | 提供已公开的 41 条 API 数据与阻塞状态。MVP 直接读取已核定摘要的 JSON。 | 维护两端 API 契约和转换规则。后续签名 canary 替换的是 CLI 的取包环节，迁移编排和事件/UI 映射沿用同一入口。 |
 
 
-## 本期声明式 H5 范围
+## 场景、API 和事件识别
 
-夹具 `fixtures/field-card` 是「散步观察卡」，使用 `index.html`、`style.css`、`workflow.js`、`browser.js`。通过 `data-field`、`data-output`、`data-action` 和 `data-needs` 描述界面和业务依赖。普通 H5 可扫描。需要移植的复杂布局、未解析代码或目标平台缺失能力保留明确诊断，交由 Skill 分析后再投入对应适配。
+扫描从本地 HTML 入口、关联脚本和本地静态导入取证。只有入口可达的小红书 SDK 调用才把项目分类为 `xhs-api-evidence`。通过 AST 解析 `window.xhs`、别名、解构与静态成员。报告保留源文件位置、规则版本、入参键和可静态确认的回包读取字段。动态成员和外部脚本保留诊断，扫描期间只读取源码。
 
-迁移入口维护事件与 UI 映射。按钮动作映射到 Taro Vue 的 `@tap`，输入映射到 `@input` 和 `event.detail.value`。CLI 用 CDN API 规则与本地已实现的处理器交集确定是否可以生成。依赖阻塞 API 的交互不会生成到 EMP 页面。当前 `saveFile` 的动作继续阻塞。 [EMP 事件与真机验收](../../knowledge/emp-events.md)
+场景通过页面元素、事件绑定、处理函数和本地辅助函数串起来。例如「保存草稿」连接到 `setStorage`，「保存图片到相册」连接到画布导出和相册保存。能证明受到保护的可选调用单列。依赖阻塞 API 的必需动作不生成入口。
+
+| 源端形式 | 自动化范围 |
+| --- | --- |
+| 普通单页 HTML + JS | 静态 ID 上的 `click` / `input` 监听和简单命名的 `onclick` / `oninput`。允许单个本地经典 JS 或单个内联脚本，及本地 CSS。受控映射表单值和文本回显。 |
+| 业务工作流与浏览器绑定层分开 | 从明确的 DOM 绑定恢复动作、表单和回显。既有声明式 H5 标记继续兼容。 |
+| 复杂事件和框架 | 多页路由、Vue/React 组件、事件委托、提交默认行为、手势和运行时新增控件在扫描或转换阶段保留待适配诊断。逐项建立已验证的适配规则后启用。 |
+
+按钮动作映射到 Taro Vue 的 `@tap`。输入读取目标宿主 `event.detail.value`。CLI 用 CDN 规则和本地适配器交集生成业务调用。Skill 维护事件和 UI 标签映射。[EMP 事件与真机验收](../../knowledge/emp-events.md)
+
+## 机型适配
+
+EMP 生成页使用可缩放容器、输入宽度限制、长文本换行和系统安全区布局。可用时记录窗口宽高、窗口类别和方向，监听窗口变化并随页面卸载清理。设备无法返回窗口信息时沿用流式样式。定位、相册和设备反馈按 Bridge 是否存在及实际回包判定。
+
+验收拆成窗口尺寸、系统安全区、横竖屏、键盘与字号、Bridge 可用性五类。窗口策略测试覆盖 320–844 px，Android、iOS、Harmony 和平板的真实布局与效果仍按 App、SDK 和设备版本分别记录。 [机型与逐项验收](coverage.md)
+
+`fixtures/field-card-dom/` 保存「散步观察卡」的无迁移标记 HTML 和浏览器事件绑定。复制 `fixtures/field-card/` 的 `style.css` 与 `workflow.js`，再加入这两份文件即可形成完整回归输入。`fixtures/vanilla-draft/` 是普通 HTML＋JS，直接绑定 DOM 事件。
 
 ## 验收产物
 
