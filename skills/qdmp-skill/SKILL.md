@@ -16,6 +16,8 @@ allowed-tools: [Bash, Read, Write, Edit, Glob, Grep, AskUserQuestion, Skill, Age
 
 **仅整理或审查 PRD**：根据用户指定目录或工程标记定位小程序根目录，先执行 [PRD 盘点](./knowledge/prd-lifecycle.md#盘点历史版本)。只有用户要求收敛时才进入 [合并与归档](./knowledge/prd-lifecycle.md#合并与归档)。这条文档路径直接执行，不经过软件更新、收集引导、CLI 或旧项目迁移。
 
+**外部小工具迁移**：当用户请求将小红书小工具迁移为千岛小程序，先确认源码与验收目录，再按[迁移入口](./migration/xhs-h5/README.md)调用 CLI 扫描和生成。导入分流优先于旧千岛项目结构迁移。
+
 ## 启动先检查 Skill 更新
 
 其他任务先运行 `node <实际 Skill 目录>/scripts/ensure-current.mjs ensure --host <实际宿主> --cwd <实际工作目录> --skill-dir <实际 Skill 目录> --loaded-version 1.1.23`。宿主用 `codex`、`claude-code` 或 `qoder`，目录均用现有的绝对路径。保留本条指令里的版本，它表示当前会话读取的 Skill 版本。只读任务改用 `diagnose`。PATH 找不到 Node 时用实际宿主或版本管理器提供的 Node 可执行文件。检查目标取官方仓库已发布的最高稳定 GitHub Release（`vX.Y.Z`）。

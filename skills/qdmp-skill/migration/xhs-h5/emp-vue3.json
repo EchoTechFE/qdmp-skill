@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "source": "xhs-h5",
+  "target": "emp-vue3",
+  "events": {
+    "action": "tap",
+    "field": "input"
+  },
+  "tags": {
+    "main": [
+      "view",
+      ""
+    ],
+    "header": [
+      "view",
+      ""
+    ],
+    "section": [
+      "view",
+      ""
+    ],
+    "h1": [
+      "text",
+      "heading"
+    ],
+    "h2": [
+      "text",
+      "subheading"
+    ],
+    "p": [
+      "text",
+      "copy"
+    ],
+    "label": [
+      "text",
+      "field-label"
+    ],
+    "input": [
+      "input",
+      "field"
+    ],
+    "textarea": [
+      "textarea",
+      "field"
+    ],
+    "button": [
+      "button",
+      "action"
+    ],
+    "canvas": [
+      "canvas",
+      "drawing"
+    ]
+  },
+  "isolatedCacheKeys": [
+    "field-card.draft",
+    "field-card.acceptance.delete",
+    "field-card.acceptance.keep"
+  ]
+}
