@@ -118,3 +118,10 @@
 | 规则降级和输入 | 摘要不符、ZIP 路径冲突、未确认部分转换均拒绝。微信保持接口预留。 | 未触发发布。 |
 
 自动验收清单见 [API 用例](fixtures/acceptance/api-cases.json) 和 [运行入口](fixtures/acceptance/run.mjs)。
+
+
+## 文件阻塞修复候选
+
+逐项结论见 [28 项 API 阻塞复核](blocked-api-review.md)。公开 MVP 回归继续覆盖 41 项，其中 13 项宿主替身通过、28 项正确拦截。隔离文件候选覆盖 `mkdir`、`writeFile`、`appendFile`、`readFile`、`unlink` 五项受限操作。编译包共 18 项预览、23 项阻塞。新候选 SHA-256 为 `636f0bcdd3fa99b7ed6d2d659f2f8f2a8c1d4320e09a35afa3a10c92a2a6bec2`，真机预览包 SHA-256 为 `74be8998c4ef86ec9cd648f0ff651915cb0a412f842e6d127e2f2ca1b8ba7c3b`。
+
+本次验证包括原生回包读回、UTF-8 字节数、路径越界、旧文件拒绝覆盖、分片和 Base64 拦截、权限失败及删除读回。宿主替身与 EMP 构建均通过。候选真机执行待验证。现有正式 CDN 文件和规则固定摘要保持原用途。

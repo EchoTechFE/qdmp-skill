@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { cp, mkdir, readFile, readdir, realpath, symlink, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { verifyWorkflow } from "./workflow-cases.mjs";
 
@@ -59,8 +59,7 @@ async function snapshot(base, ignored = new Set()) {
 }
 
 async function moduleAt(path) {
-  const bytes = await readFile(path);
-  return import("data:text/javascript;base64," + bytes.toString("base64"));
+  return import(pathToFileURL(path));
 }
 
 const source = join(out, "field-card");
