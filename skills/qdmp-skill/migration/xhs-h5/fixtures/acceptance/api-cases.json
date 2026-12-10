@@ -1,0 +1,49 @@
+{
+  "preview": [
+    "clearStorage",
+    "getLaunchOptions",
+    "getLocation",
+    "getStorage",
+    "getStorageInfo",
+    "getWindowInfo",
+    "offGyroscopeChange",
+    "onGyroscopeChange",
+    "postNote",
+    "removeStorage",
+    "saveImageToPhotosAlbum",
+    "setKeepScreenOn",
+    "setStorage",
+    "share",
+    "startGyroscope",
+    "statFile",
+    "stopGyroscope",
+    "vibrateLong",
+    "vibrateShort",
+    "writeTempFile"
+  ],
+  "blocked": [
+    "AI.createModel",
+    "AI.generateText",
+    "appendFile",
+    "getFileStorageInfo",
+    "getMyRank",
+    "getRankList",
+    "interactionOpenApi",
+    "mkdir",
+    "readDir",
+    "readFile",
+    "rewardAuthor",
+    "saveFile",
+    "saveMediaToPhotosAlbum",
+    "setCloseRetentionEnabled",
+    "submitScore",
+    "unlink",
+    "writeFile"
+  ],
+  "serviceRequired": [
+    "addCloudStorage",
+    "queryCloudStorage",
+    "removeCloudStorage",
+    "updateCloudStorage"
+  ]
+}

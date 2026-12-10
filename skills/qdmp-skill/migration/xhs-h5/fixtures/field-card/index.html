@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>散步观察卡</title>
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./workflow.js"></script>
+  <script defer src="./browser.js"></script>
+</head>
+<body>
+  <main class="layout" data-tool>
+    <header class="intro">
+      <h1>散步观察卡</h1>
+      <p>记录散步时看到的一件小事，把观察整理成一张图卡。</p>
+    </header>
+    <section class="panel">
+      <h2>设备验收</h2>
+      <button data-action="inspectLaunch" data-needs="getLaunchOptions">读取启动参数</button>
+      <button data-action="inspectWindow" data-needs="getWindowInfo">读取窗口宽高</button>
+      <button data-action="vibrateShortCheck" data-needs="vibrateShort">短振动</button>
+      <button data-action="vibrateLongCheck" data-needs="vibrateLong">长振动</button>
+      <button data-action="holdScreen" data-needs="setKeepScreenOn">开启常亮</button>
+      <button data-action="releaseScreen" data-needs="setKeepScreenOn">关闭常亮</button>
+      <button data-action="verifyRemove" data-needs="setStorage getStorage removeStorage">验证单条删除</button>
+      <button data-action="clearDrafts" data-needs="setStorage getStorage getStorageInfo clearStorage">验证清空测试缓存</button>
+      <p data-output="checkResult" role="status">选择一项开始验收。</p>
+    </section>
+    <section class="panel">
+      <h2>写下你的观察</h2>
+      <label for="title">观察标题</label>
+      <input id="title" data-field="title" value="雨后的街角" maxlength="20">
+      <label for="note">观察笔记</label>
+      <textarea id="note" data-field="note" maxlength="200">树叶上的水珠映着亮起来的路灯。</textarea>
+      <button data-action="location" data-needs="getLocation">记录位置</button>
+      <button data-action="start">开始观察</button>
+      <button data-action="finish">结束观察并绘制</button>
+      <p data-output="status" role="status">准备好后，开始这次观察。</p>
+      <canvas id="card" width="300" height="180"></canvas>
+    </section>
+    <section class="panel">
+      <h2>保留观察结果</h2>
+      <button data-action="saveDraft" data-needs="setStorage">保存草稿</button>
+      <button data-action="loadDraft" data-needs="getStorage">恢复草稿</button>
+      <button data-action="storageInfo" data-needs="getStorageInfo">查看草稿容量</button>
+      <button data-action="removeDraft" data-needs="removeStorage">删除本条草稿</button>
+      <button data-action="saveImage" data-needs="writeTempFile saveImageToPhotosAlbum">保存图片到相册</button>
+      <button data-action="saveMediaProbe" data-needs="writeTempFile saveMediaToPhotosAlbum">验证统一媒体单图保存</button>
+      <button data-action="archive" data-needs="mkdir writeFile appendFile readFile readDir statFile getFileStorageInfo saveFile">归档观察文件</button>
+      <button data-action="removeArchive" data-needs="unlink">删除本次归档</button>
+      <button data-action="cloudSave" data-needs="addCloudStorage">备份到云端</button>
+      <button data-action="cloudRestore" data-needs="queryCloudStorage">恢复云端观察</button>
+      <button data-action="cloudUpdate" data-needs="updateCloudStorage">更新云端观察</button>
+      <button data-action="cloudRemove" data-needs="removeCloudStorage">清除本次云备份</button>
+    </section>
+    <section class="panel" data-needs="AI.createModel">
+      <h2>整理和分享</h2>
+      <button data-action="caption" data-needs="AI.createModel AI.generateText">润色观察笔记</button>
+      <button data-action="post" data-needs="postNote">打开图文发布页</button>
+      <button data-action="comment" data-needs="interactionOpenApi">打开评论草稿</button>
+      <button data-action="shareCard" data-needs="share">分享小工具卡片</button>
+      <button data-action="shareImage" data-needs="share">分享观察图片</button>
+    </section>
+    <section class="panel" data-needs="submitScore">
+      <h2>观察挑战</h2>
+      <p>成绩取本次有效观察秒数，上限 60 秒。只有主动提交才参与体验榜。</p>
+      <button data-action="submitRank" data-needs="submitScore">提交观察成绩</button>
+      <button data-action="rankList" data-needs="getRankList">查看体验榜</button>
+      <button data-action="myRank" data-needs="getMyRank">查看我的名次</button>
+      <p data-output="ranking"></p>
+    </section>
+    <section class="panel" data-needs="rewardAuthor">
+      <h2>支持作者</h2>
+      <button data-action="reward" data-needs="rewardAuthor">打开赞赏面板</button>
+      <button data-action="setupReward" data-needs="setCloseRetentionEnabled">关闭退出时的赞赏提示</button>
+    </section>
+  </main>
+</body>
+</html>
