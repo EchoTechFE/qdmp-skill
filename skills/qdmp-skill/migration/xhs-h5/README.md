@@ -55,6 +55,20 @@ EMP 生成页使用可缩放容器、输入宽度限制、长文本换行和系�
 
 `fixtures/field-card-dom/` 保存「散步观察卡」的无迁移标记 HTML 和浏览器事件绑定。复制 `fixtures/field-card/` 的 `style.css` 与 `workflow.js`，再加入这两份文件即可形成完整回归输入。`fixtures/vanilla-draft/` 是普通 HTML＋JS，直接绑定 DOM 事件。
 
+## 测试项目自动验收
+
+`fixtures/acceptance/api-cases.json` 固定本期 41 项 API 的预期分类。运行同目录的 `run.mjs` 会按测试项目实际的 HTML、DOM 监听及 JS 生成目录版、ZIP 版和普通草稿页，对比扫描与生成结果，并驱动生成的业务代码验证宿主替身上的行为。
+
+```sh
+node fixtures/acceptance/run.mjs \
+  --cli /path/to/qdmp-cli-worktree \
+  --template /path/to/qdmp-taro-template \
+  --output /path/to/new-acceptance-directory \
+  --build
+```
+
+从当前迁移目录执行。在线模式读取固定摘要 CDN 规则，加入 `--rules <已核对原始规则文件>` 可离线重放。需要复用模板依赖时传 `--frontend-deps <node_modules>`，验收程序会先比较对应锁文件。自动化结果写入 `automated-coverage.json`，逐项记录 API、H5 事件和拦截证据。真实宿主效果见[验收报告](coverage.md)。
+
 ## 验收产物
 
 | 路径 | 内容 |

@@ -1,0 +1,252 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { cp, mkdir, readFile, readdir, realpath, symlink, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { verifyWorkflow } from "./workflow-cases.mjs";
+
+const { values } = parseArgs({ options: {
+  cli: { type: "string" }, template: { type: "string" }, output: { type: "string" },
+  rules: { type: "string" }, build: { type: "boolean" }, "frontend-deps": { type: "string" },
+} });
+if (!values.cli || !values.template || !values.output) {
+  throw new Error("用法：node run.mjs --cli <CLI工作树> --template <官方模板> --output <新验收目录> [--rules <固定摘要原始文件>] [--build [--frontend-deps <锁文件一致的node_modules>]]");
+}
+if (values["frontend-deps"] && !values.build) throw new Error("--frontend-deps 只用于 --build");
+const cli = join(await realpath(values.cli), "index.js");
+const template = await realpath(values.template);
+const out = resolve(values.output);
+await mkdir(out);
+const migration = fileURLToPath(new URL("../../", import.meta.url));
+const profilePath = join(migration, "emp-vue3.json");
+const firstProfile = JSON.parse(await readFile(profilePath, "utf8"));
+const expected = JSON.parse(await readFile(new URL("./api-cases.json", import.meta.url), "utf8"));
+const AdmZip = createRequire(cli)("adm-zip");
+const runs = [];
+const json = async p => JSON.parse(await readFile(p, "utf8"));
+const hash = data => createHash("sha256").update(data).digest("hex");
+
+function run(file, args, cwd = out) {
+  const result = spawnSync(file, args, { cwd, encoding: "utf8", timeout: 120000, maxBuffer: 8 * 1024 * 1024 });
+  if (result.error) throw result.error;
+  return result;
+}
+
+function qdmp(...args) {
+  return run(process.execPath, [cli, ...args]);
+}
+
+function check(result) {
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  return JSON.parse(result.stdout);
+}
+
+async function snapshot(base, ignored = new Set()) {
+  const result = new Map();
+  async function walk(dir) {
+    for (const item of (await readdir(dir, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
+      if (ignored.has(item.name)) continue;
+      const child = join(dir, item.name);
+      if (item.isDirectory()) await walk(child);
+      else if (item.isFile()) result.set(relative(base, child), hash(await readFile(child)));
+    }
+  }
+  await walk(base);
+  return result;
+}
+
+async function moduleAt(path) {
+  const bytes = await readFile(path);
+  return import("data:text/javascript;base64," + bytes.toString("base64"));
+}
+
+const source = join(out, "field-card");
+await cp(join(migration, "fixtures", "field-card-dom"), source, { recursive: true });
+for (const name of ["style.css", "workflow.js"]) {
+  await cp(join(migration, "fixtures", "field-card", name), join(source, name));
+}
+const archive = join(out, "field-card.zip");
+const zip = new AdmZip();
+for (const name of (await readdir(source)).sort()) zip.addFile("field-card/" + name, await readFile(join(source, name)));
+await writeFile(archive, zip.toBuffer());
+
+function convert(input, target, optional = []) {
+  return qdmp("import", "xhs", "apply", input, "--profile", profilePath, "--template", template,
+    "--output", target, ...optional);
+}
+const dir = join(out, "directory");
+const left = check(convert(source, dir, [
+  "--preview-partial", ...(values.rules ? ["--rules", resolve(values.rules)] : []),
+]));
+const rules = join(dir, "scan", "rules.json");
+assert.equal(hash(await readFile(rules)), left.rules.sha256);
+const zipped = join(out, "zip");
+const right = check(convert(archive, zipped, ["--rules", rules, "--preview-partial"]));
+assert.equal(left.inputHash, right.inputHash);
+for (const folder of ["source", "scan", "miniapp", "evidence"]) {
+  assert.deepEqual(await snapshot(join(dir, folder)), await snapshot(join(zipped, folder)), folder);
+}
+assert.equal((await json(join(dir, "provenance.json"))).inputType, "directory");
+assert.equal((await json(join(zipped, "provenance.json"))).inputType, "zip");
+runs.push("directory-zip-equivalence", values.rules ? "locked-offline-rules" : "cdn-original-bytes");
+
+assert.equal(left.classification, "xhs-api-evidence");
+assert.equal(left.coverage.catalog, 41);
+assert.equal(left.coverage.recognized, 41);
+assert.equal(left.coverage.calls, 65);
+assert.deepEqual(left.unresolved, []);
+assert.deepEqual([...left.enabled].sort(), [...expected.preview].sort());
+assert.deepEqual([...left.blocked].sort(), [...expected.blocked].sort());
+assert.equal(new Set([...left.enabled, ...left.blocked]).size, 41);
+for (const api of left.apis) {
+  assert(api.calls.some(call => call.entryReachable && call.file === "workflow.js"), api.name);
+  assert.equal(api.status, expected.preview.includes(api.name) ? "preview" : "blocked");
+}
+assert.equal(left.apis.find(api => api.name === "saveFile").revision, 2);
+const scenarios = new Map(left.scenarios.map(scene => [scene.handler, scene.apis.map(api => api.name)]));
+for (const [name, expectedApis] of Object.entries({
+  saveDraft: ["setStorage"], loadDraft: ["getStorage"], storageInfo: ["getStorageInfo"],
+  location: ["getLocation"], saveImage: ["saveImageToPhotosAlbum", "writeTempFile"],
+})) {
+  assert.deepEqual(scenarios.get(name), expectedApis);
+}
+assert(scenarios.get("archive").includes("saveFile"));
+const events = left.events.filter(event => event.disposition === "blocked-api");
+assert.equal(events.length, 17);
+const fieldPage = join(dir, "miniapp", "frontend", "src", "pages", "index");
+const vue = await readFile(join(fieldPage, "index.vue"), "utf8");
+for (const event of events) {
+  assert(event.action);
+  assert(!vue.includes("workflow.run('" + event.action + "')"), event.action);
+}
+assert(vue.includes('@tap="workflow.run(') && vue.includes('@input="workflow.update('));
+runs.push("api-inventory-41", "blocked-actions-17-excluded", "scenario-api-dependencies");
+
+const payload = await readFile(rules);
+const changed = join(out, "changed-rules.json");
+await writeFile(changed, Buffer.concat([payload, Buffer.from("\n")]));
+const badRules = qdmp("import", "xhs", "scan", source, "--rules", changed);
+assert.notEqual(badRules.status, 0);
+assert.match(badRules.stderr, /RULES_DIGEST_MISMATCH/);
+const denied = join(out, "denied-output");
+const noPartial = convert(source, denied, ["--rules", rules]);
+assert.notEqual(noPartial.status, 0);
+assert.match(noPartial.stderr, /--preview-partial/);
+await assert.rejects(realpath(denied), { code: "ENOENT" });
+const ambiguous = new AdmZip();
+ambiguous.addFile("Card/index.html", Buffer.from("first"));
+ambiguous.addFile("card/workflow.js", Buffer.from("second"));
+const badZip = join(out, "collision.zip");
+await writeFile(badZip, ambiguous.toBuffer());
+const collision = qdmp("import", "xhs", "scan", badZip, "--rules", rules);
+assert.notEqual(collision.status, 0);
+assert.match(collision.stderr, /SOURCE_PATH_COLLISION/);
+assert.equal(check(qdmp("import", "wechat")).status, "adapter-reserved");
+runs.push("digest-rejection", "explicit-partial-required", "zip-collision-rejected", "wechat-interface-only");
+
+const portable = join(out, "vanilla");
+const basic = check(convert(join(migration, "fixtures", "vanilla-draft"), portable, ["--rules", rules]));
+assert.equal(basic.adapter, "direct");
+assert.equal(basic.coverage.events, 4);
+assert.equal(basic.coverage.scenarios, 3);
+const plain = await moduleAt(join(portable, "miniapp", "frontend", "src", "pages", "index", "workflow.js"));
+const state = {};
+let data;
+const draft = plain.createWorkflow(state, {}, { miniTool: {
+  async setStorage({ data: value }) { data = value; },
+  async getStorage() { return { data }; },
+  async getStorageInfo() { return { usedBytes: 17 }; },
+} });
+await draft.update("node0", "桥边");
+await draft.run("action0");
+assert.equal(state.node1, "已保存草稿");
+await draft.update("node0", "临时改写");
+await draft.run("action1");
+assert.equal(state.node0, "桥边");
+await draft.run("action2");
+assert.equal(state.node1, "已用 17 字节");
+runs.push("plain-html-js-events-workflow");
+
+const { createPlatform, classifyViewport, observeViewport } = await moduleAt(join(fieldPage, "emp-runtime.js"));
+const { createWorkflow } = await moduleAt(join(fieldPage, "workflow.js"));
+const execution = await verifyWorkflow({
+  createPlatform, createWorkflow, enabled: left.enabled, isolatedCacheKeys: firstProfile.isolatedCacheKeys, blocked: left.blocked,
+});
+const supportedEvents = left.events.filter(event => event.disposition === "supported-candidate");
+assert.equal(supportedEvents.length, 18);
+for (const event of supportedEvents) {
+  const identity = event.event + ":" + (event.action ?? event.field);
+  assert(execution.executed.has(identity), identity);
+  const expectedBinding = event.action ? "workflow.run('" + event.action + "')" : "workflow.update('" + event.field + "',";
+  assert(vue.includes(expectedBinding), identity);
+}
+const remainingEvents = left.events.filter(event => event.disposition === "manual-review");
+assert.equal(remainingEvents.length, 1);
+assert.equal(remainingEvents[0].event, "pagehide");
+assert(execution.suspend && vue.includes("useUnload") && vue.includes("workflow.suspend()"));
+const eventCoverage = left.events.map(event => ({
+  event: event.event, target: event.target, action: event.action ?? event.field ?? null,
+  evidence: event.disposition === "supported-candidate" ? "generated-workflow-pass" :
+    event.disposition === "blocked-api" ? "blocked-no-binding" : "lifecycle-handler-pass-host-pending",
+}));
+const layouts = [[320, 568, "compact", "portrait"], [375, 812, "standard", "portrait"],
+  [414, 896, "standard", "portrait"], [430, 932, "wide", "portrait"], [768, 1024, "tablet", "portrait"],
+  [844, 390, "tablet", "landscape"]];
+for (const [width, height, layout, orientation] of layouts) {
+  assert.deepEqual(classifyViewport({ windowWidth: width, windowHeight: height }), { width, height, layout, orientation });
+}
+let fallback;
+observeViewport({}, "fixture", event => { fallback = event.viewport; })();
+assert.equal(fallback, null);
+runs.push("13-adapters-generated-workflow", "six-synthetic-viewports", "missing-viewport-fallback");
+
+const builds = [];
+if (values.build) {
+  let dependencies;
+  if (values["frontend-deps"]) dependencies = await realpath(values["frontend-deps"]);
+  for (const name of ["directory", "zip", "vanilla"]) {
+    const project = join(out, name, "miniapp");
+    const frontend = join(project, "frontend");
+    if (dependencies) {
+      assert.deepEqual(await readFile(join(dirname(dependencies), "pnpm-lock.yaml")),
+        await readFile(join(frontend, "pnpm-lock.yaml")), "复用的依赖须与生成工程的锁文件一致");
+      await symlink(dependencies, join(frontend, "node_modules"), "dir");
+    } else {
+      const install = run("pnpm", ["install", "--frozen-lockfile"], frontend);
+      await writeFile(join(out, "dependencies-" + name + ".log"), install.stdout + install.stderr);
+      assert.equal(install.status, 0, install.stderr);
+    }
+    const build = run(process.execPath, [cli, "build"], project);
+    await writeFile(join(out, "build-" + name + ".log"), build.stdout + build.stderr);
+    assert.equal(build.status, 0, build.stderr);
+    const logic = await readFile(join(frontend, "dist", "emp", "main", "logic.js"));
+    assert(logic.length > 0, "构建未输出 EMP 逻辑文件：" + name);
+    builds.push(name);
+  }
+  assert.deepEqual(
+    await snapshot(join(dir, "miniapp", "frontend", "dist"), new Set(["emp"])),
+    await snapshot(join(zipped, "miniapp", "frontend", "dist"), new Set(["emp"])),
+  );
+  runs.push("emp-build-3", "directory-zip-taro-equivalence");
+}
+
+const report = {
+  checks: runs,
+  ruleHash: left.rules.sha256,
+  apiCoverage: left.apis.map(api => ({
+    api: api.name, revision: api.revision, calls: api.calls.length,
+    evidence: execution.adapters.includes(api.name) ? "host-stub-pass" : "blocked-no-adapter",
+  })),
+  supportedPassed: execution.adapters.length,
+  eventCoverage,
+  blockedVerified: left.blocked.length,
+  visibleBlockedActions: 0,
+  viewports: layouts,
+  builds,
+  deviceVerified: 0,
+};
+await writeFile(join(out, "automated-coverage.json"), JSON.stringify(report, null, 2) + "\n");
+console.log(JSON.stringify({ ...report, apiCoverage: report.apiCoverage.length, eventCoverage: eventCoverage.length, output: out }, null, 2));
