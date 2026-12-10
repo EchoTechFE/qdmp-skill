@@ -18,7 +18,7 @@ allowed-tools: [Bash, Read, Write, Edit, Glob, Grep, AskUserQuestion, Skill, Age
 
 ## 启动先检查 Skill 更新
 
-其他任务先运行 `node <实际 Skill 目录>/scripts/ensure-current.mjs ensure --host <实际宿主> --cwd <实际工作目录> --skill-dir <实际 Skill 目录> --loaded-version 1.1.22`。宿主用 `codex`、`claude-code` 或 `qoder`，目录均用现有的绝对路径。保留本条指令里的版本，它表示当前会话读取的 Skill 版本。只读任务改用 `diagnose`。PATH 找不到 Node 时用实际宿主或版本管理器提供的 Node 可执行文件。检查目标取官方仓库已发布的最高稳定 GitHub Release（`vX.Y.Z`）。
+其他任务先运行 `node <实际 Skill 目录>/scripts/ensure-current.mjs ensure --host <实际宿主> --cwd <实际工作目录> --skill-dir <实际 Skill 目录> --loaded-version 1.1.23`。宿主用 `codex`、`claude-code` 或 `qoder`，目录均用现有的绝对路径。保留本条指令里的版本，它表示当前会话读取的 Skill 版本。只读任务改用 `diagnose`。PATH 找不到 Node 时用实际宿主或版本管理器提供的 Node 可执行文件。检查目标取官方仓库已发布的最高稳定 GitHub Release（`vX.Y.Z`）。
 
 同一宿主只保留一个启用的用户级 QDMP 渠道。优先使用已验证的新版安装，其余情况只更新当前加载的渠道。待当前会话实际加载已发布新版且内容校验通过后，脚本再停用重复入口。停用复验通过后删除本次清理的临时备份。
 
@@ -207,7 +207,7 @@ questions:
 
 ## 操作路由
 
-用户明确要求“真机调试 / 手机扫码运行”或“上传体验版 / 设置体验版”时，先运行 `node <实际 Skill 目录>/scripts/check-cli.mjs`，再按意图读取 [真机调试](./knowledge/development-guide.md#真机调试) 或 [设置体验版](./knowledge/development-guide.md#设置体验版)。这两类请求是前端操作，不自动部署后端。
+用户明确要求“真机调试 / 手机扫码运行”或“上传体验版 / 设置体验版”时，先运行 `node <实际 Skill 目录>/scripts/check-cli.mjs`，再按意图读取 [真机调试](./knowledge/development-guide.md#真机调试) 或 [设置体验版](./knowledge/development-guide.md#设置体验版)。这两类请求是前端操作，不自动部署后端。验证已部署的开发后端时，使用[本次 `deploymentId` 的真机联调步骤](./knowledge/project-workflows.md#开发后端与真机联调)。
 
 当前任务明确面向千岛小程序时，用户单独说「部署」或「发布」即可进入部署流程。先确定项目和范围，核对 CLI 是否支持 `deploy prepare --help`，再按[部署预检与确认](./knowledge/project-workflows.md#部署预检与确认)只读检查登录、AppID、应用权限和配置。AppSecret 通过 CLI 写入受保护的本地配置。已有部署授权时，准备完成后继续执行对应范围。
 
@@ -241,7 +241,9 @@ questions:
 
 ## 操作触发规则
 
-只有用户已明确授权相应操作时才执行。仅要求分析、生成模板、打包或查看 diff 时按原请求交付。功能修复或开发完成且用户尚未授权部署时，在本地检查和[只读预检](./knowledge/project-workflows.md#部署预检与确认)后，按[宿主确认与文字回退](./knowledge/project-workflows.md#宿主确认与文字回退)提供本次动作和「暂不部署」。普通前端上传的选项为「上传前端」与「暂不部署」。按钮工具不可用时，用普通聊天文字提供同样的选项。收到明确的肯定选择才执行，选择「暂不部署」即结束部署分支。真机测试是独立操作。
+后端业务变更且本地验证通过后，默认按[开发后端与真机联调](./knowledge/project-workflows.md#开发后端与真机联调)部署开发 Runtime。用户明确要求仅本地、暂不部署或指定其他范围时，按用户要求。明确要求上传、发布或上线时，按下方正式流程执行。
+
+正式部署、上传或提审须有对应授权。仅要求分析、生成模板、打包或查看 diff 时按原请求交付。用户希望进入正式流程且尚未授权时，在本地检查和[只读预检](./knowledge/project-workflows.md#部署预检与确认)后，按[宿主确认与文字回退](./knowledge/project-workflows.md#宿主确认与文字回退)提供本次动作和「暂不部署」。普通前端上传的选项为「上传前端」与「暂不部署」。按钮工具不可用时，用普通聊天文字提供同样的选项。收到明确的肯定选择才执行，选择「暂不部署」即结束部署分支。真机测试是独立操作。
 
 用户明确要求部署且目标、范围清楚时，授权覆盖本次构建和发布。按[打包部署流程](./knowledge/project-workflows.md#流程四打包部署)执行。
 

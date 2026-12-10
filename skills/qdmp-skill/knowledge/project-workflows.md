@@ -304,6 +304,26 @@ rg -n "BACKEND_BASE" <frontendDir> -g '*.js' -g '*.ts' -g '*.vue'
 
 ---
 
+## 开发后端与真机联调
+
+需求开发或 Bug 修复涉及后端业务，且本地验证通过时，默认将后端部署到正式平台的开发 Runtime。仍使用正式 AppID、正式平台开发者登录态和真机扫码入口。自定义 Go 或 Node.js 后端需要在 `backend/src/runtime-entry.js` 实现实际要验证的 Hono 路由。旧官方 Go 模板可由 CLI 补齐原有登录和健康路由对应的 Hono 入口。
+
+1. 完成 CLI 版本检查后，先用 `deploy prepare --help` 核对 `--target` 和 `--use-app-secret-env`，用 `debug --help` 核对 `--backend-deployment`。缺少任一选项时，说明当前发布版暂不支持此开发链路，暂停开发部署。取得用户另行授权后才执行正式部署。能力确认后，从项目根运行 `qdmp-cli deploy prepare --target dev --scope backend --json`。返回 `project_migration_required` 时，用同样的目标和范围加 `--apply` 完成旧 EMP 项目迁移，再继续预检。开发 MongoDB 用 `mongodb.environments.development`，已确认归属的旧扁平开发库配置会迁入该字段。缺连接时让开发者在本机配置已开通的开发库。
+2. 预检返回 `appSecretWarning` 字符串时，即使状态为 `ready`，也先逐字展示该字段的值，并按下方规则提供两个选项。缺少 `appSecret` 时，已获授权的 `--apply` 会补上 `${QDMP_APP_SECRET}` 引用。CLI 上传的开发 Runtime 产物省略 `appSecret`，由平台在运行时注入。
+3. 执行 `qdmp-cli backend deploy --target dev --description "<本次后端变更>" --json` 并保存 `deploymentId`。在同一项目用 `qdmp-cli backend inspect --target dev --version <deploymentId> --json` 验收。部署记录返回 404 时，CLI 用本地回执核对当前 Worker，确认版本、注入和健康检查均通过后即可继续。回执缺失或运行版本不符时，先确认本次部署，避免扫码接到其他版本。
+4. 验收通过后运行 `qdmp-cli debug --env prod --backend-deployment <deploymentId>`，用隔离的开发预览包测试业务请求和登录换票。开发预览请求需要平台允许该 AppID 访问开发 Runtime 域名。
+
+#### 开发部署的明文 AppSecret 提示
+
+用 CLI 返回的 `appSecretWarning` 原文作为选择提示。按[宿主确认与文字回退](#宿主确认与文字回退)选择本宿主支持的交互工具，使用以下两项。
+
+- **替换为环境变量（推荐）** 放在第一项。用户明确同意后，重新运行开发预检并加 `--apply --use-app-secret-env`。确认提示消失后继续开发部署。
+- **保留明文，继续部署**。省略替换参数并继续本次已授权的开发部署。`backend deploy --help` 支持 `--ack-app-secret-warning` 时，在本次开发部署带上该参数，避免重复提示。Runtime 仍使用平台注入值。
+
+无法显示原生选项时，用普通文字展示两项选择。只展示字段名和状态，无须取得或展示密钥值。选项只处理项目配置里的明文。如果已确认待上传的开发产物含明文密钥，停止上传，移除产物中的密钥来源并重新构建。
+
+---
+
 ## 流程四：打包部署
 
 已有收集授权时，沿用本任务的 `invocation_id`。构建与验证得到最终结果后记录验证节点。收到用户要求范围内的实际部署结果后记录部署节点，并在摘要中区分上传、体验版、提审或正式发布。全栈流程以所选前后端步骤的整体结果为准，正式发布仍在等待时记录 `blocked`，平台确认后再记录 `succeeded`。上报由 Agent 完成，沿用现有部署步骤。
@@ -359,7 +379,7 @@ rg -n "BACKEND_BASE" <frontendDir> -g '*.js' -g '*.ts' -g '*.vue'
 | `managed_credentials_confirmation_required` | `Running` 只证明实例就绪。平台首次下发凭据与重置密码共用一个写接口，无法从该状态判断是否已有密码。用同一个「补齐配置并部署」动作说明可能重置现有密码、影响正在使用旧密码的服务；授权已涵盖该影响时，直接加 `--apply --initialize-managed-mongodb`，CLI 调用接口并保存，不再询问。 |
 | `managed_credentials_unconfirmed` | 告知「自动配置结果未确认，部署已暂停」。保留结果并停止重复写入。 |
 
-预检已明确缺少的 AppID 可以输入文字。登录、AppID 或平台状态阻塞时先按表处理。`configuration_required` 及表中需要确认 MongoDB 写操作的状态可进入确认，待确认后按表补齐配置。沿用同一目标和范围的现有授权。AppSecret 获取和本地保存随部署执行，无须额外确认；本地 MongoDB 配置已齐全时 CLI 直接复用，跳过数据库 API。只有本次涉及申请生产实例或可能重置密码，且现有授权没有涵盖相应影响时，才确认新增动作。不能根据空配置、AppID 是否新输入或接口错误推断首次开通，也不引导用户复制凭据或手填配置。
+预检已明确缺少的 AppID 可以输入文字。登录、AppID 或平台状态阻塞时先按表处理。`configuration_required` 及表中需要确认 MongoDB 写操作的状态可进入确认，待确认后按表补齐配置。沿用同一目标和范围的现有授权。从开发切换到正式部署时，复用同一项目和 AppID，并保留 `appSecret` 的 `${QDMP_APP_SECRET}` 引用。正式归档在进程启动时解析该引用，预检无需查询应用密钥。带变量引用的旧归档提示缺少注入支持时，重新打包再继续。已有显式凭据继续兼容，缺少该字段的旧项目沿用预检自动补齐。正式 MongoDB 使用 `mongodb.environments.production`，旧版扁平生产连接仍可复用；初次准备生产库时保留开发库配置。正式前端重新构建生产包。只有本次涉及申请生产实例或可能重置密码，且现有授权没有涵盖相应影响时，才确认新增动作。不能根据空配置、AppID 是否新输入或接口错误推断首次开通，也不引导用户复制凭据或手填配置。
 
 #### 宿主确认与文字回退
 
