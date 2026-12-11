@@ -7,6 +7,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { verifyWorkflow } from "./workflow-cases.mjs";
+import { stubCloudRequest, verifyCloudWorkflow } from "./cloud-cases.mjs";
 
 const { values } = parseArgs({ options: {
   cli: { type: "string" }, template: { type: "string" }, output: { type: "string" },
@@ -78,12 +79,12 @@ function convert(input, target, optional = []) {
 }
 const dir = join(out, "directory");
 const left = check(convert(source, dir, [
-  "--preview-partial", ...(values.rules ? ["--rules", resolve(values.rules)] : []),
+  "--preview-partial", "--app-id", "sample-app", ...(values.rules ? ["--rules", resolve(values.rules)] : []),
 ]));
 const rules = join(dir, "scan", "rules.json");
 assert.equal(hash(await readFile(rules)), left.rules.sha256);
 const zipped = join(out, "zip");
-const right = check(convert(archive, zipped, ["--rules", rules, "--preview-partial"]));
+const right = check(convert(archive, zipped, ["--rules", rules, "--preview-partial", "--app-id", "sample-app"]));
 assert.equal(left.inputHash, right.inputHash);
 for (const folder of ["source", "scan", "miniapp", "evidence"]) {
   assert.deepEqual(await snapshot(join(dir, folder)), await snapshot(join(zipped, folder)), folder);
@@ -97,9 +98,25 @@ assert.equal(left.coverage.catalog, 41);
 assert.equal(left.coverage.recognized, 41);
 assert.equal(left.coverage.calls, 65);
 assert.deepEqual(left.unresolved, []);
-assert.deepEqual([...left.enabled].sort(), [...expected.preview].sort());
+assert.deepEqual([...left.enabled].sort(), [...expected.preview, ...expected.serviceRequired].sort());
 assert.deepEqual([...left.blocked].sort(), [...expected.blocked].sort());
+assert.deepEqual(left.serviceRequired, expected.serviceRequired);
+assert.deepEqual(left.cloudAdapted, expected.serviceRequired);
 assert.equal(new Set([...left.enabled, ...left.blocked]).size, 41);
+assert.equal(left.coverage.serviceRequired, 4);
+assert.equal(left.services.length, 1);
+const [cloud] = left.services;
+assert.equal(cloud.id, "managed-mongodb");
+assert.equal(cloud.status, "generated");
+assert.equal(cloud.requirements.provisioning, "developer-request-if-needed");
+assert.deepEqual(cloud.requirements.isolationKeys, ["appId", "openId", "collection"]);
+assert.deepEqual(Object.fromEntries(cloud.methods.map(method => [method.sourceMethod, method.operation])), {
+  addCloudStorage: "insert", queryCloudStorage: "query", removeCloudStorage: "delete", updateCloudStorage: "replace",
+});
+const scanLocal = check(qdmp("import", "xhs", "scan", source, "--rules", rules));
+const scanZip = check(qdmp("import", "xhs", "scan", archive, "--rules", rules));
+assert.deepEqual(scanLocal.services, [{ ...cloud, status: "binding-required" }]);
+assert.deepEqual(scanZip.services, scanLocal.services);
 for (const api of left.apis) {
   assert(api.calls.some(call => call.entryReachable && call.file === "workflow.js"), api.name);
   assert.equal(api.status, expected.preview.includes(api.name) ? "preview" : "blocked");
@@ -114,7 +131,9 @@ for (const [name, expectedApis] of Object.entries({
 }
 assert(scenarios.get("archive").includes("saveFile"));
 const events = left.events.filter(event => event.disposition === "blocked-api");
-assert.equal(events.length, 17);
+assert.equal(events.length, 13);
+const serviceEvents = scanLocal.events.filter(event => event.disposition === "service-required");
+assert.deepEqual(serviceEvents.map(event => event.action).sort(), ["cloudRemove", "cloudRestore", "cloudSave", "cloudUpdate"]);
 const fieldPage = join(dir, "miniapp", "frontend", "src", "pages", "index");
 const vue = await readFile(join(fieldPage, "index.vue"), "utf8");
 for (const event of events) {
@@ -122,7 +141,7 @@ for (const event of events) {
   assert(!vue.includes("workflow.run('" + event.action + "')"), event.action);
 }
 assert(vue.includes('@tap="workflow.run(') && vue.includes('@input="workflow.update('));
-runs.push("api-inventory-41", "blocked-actions-17-excluded", "scenario-api-dependencies");
+runs.push("api-inventory-41", "blocked-actions-13-excluded", "managed-mongodb-adapters-4", "scenario-api-dependencies");
 
 const payload = await readFile(rules);
 const changed = join(out, "changed-rules.json");
@@ -169,16 +188,68 @@ await draft.run("action2");
 assert.equal(state.node1, "已用 17 字节");
 runs.push("plain-html-js-events-workflow");
 
+const cloudSource = join(out, "vanilla-with-cloud");
+await cp(join(migration, "fixtures", "vanilla-draft"), cloudSource, { recursive: true });
+const cloudHtml = join(cloudSource, "index.html");
+await writeFile(cloudHtml, (await readFile(cloudHtml, "utf8")).replace(
+  '<p id="result"', '<button id="restore-cloud">恢复云备份</button><p id="result"',
+));
+const cloudJs = join(cloudSource, "app.js");
+await writeFile(cloudJs, (await readFile(cloudJs, "utf8")) + `
+document.getElementById("restore-cloud").addEventListener("click", async () => {
+  const response = await api.queryCloudStorage({ collection: "notes" });
+  result.textContent = String(response.items.length);
+});
+`);
+const cloudDir = join(out, "cloud-default");
+const cloudDefault = check(convert(cloudSource, cloudDir, ["--rules", rules]));
+assert.equal(cloudDefault.conversion, "service-required");
+assert.deepEqual(cloudDefault.serviceRequired, ["queryCloudStorage"]);
+assert.deepEqual(cloudDefault.enabled, [...basic.enabled, "queryCloudStorage"]);
+assert.deepEqual(cloudDefault.blocked, []);
+const cloudVue = await readFile(join(cloudDir, "miniapp", "frontend", "src", "pages", "index", "index.vue"), "utf8");
+assert(cloudVue.includes("恢复云备份"));
+runs.push("cloud-service-converted-by-default");
+
 const { createPlatform, classifyViewport, observeViewport } = await moduleAt(join(fieldPage, "emp-runtime.js"));
 const { createWorkflow } = await moduleAt(join(fieldPage, "workflow.js"));
 const execution = await verifyWorkflow({
-  createPlatform, createWorkflow, enabled: left.enabled, isolatedCacheKeys: firstProfile.isolatedCacheKeys, blocked: left.blocked,
+  createPlatform, createWorkflow, enabled: expected.preview, isolatedCacheKeys: firstProfile.isolatedCacheKeys, blocked: left.blocked,
 });
+const cloudEvents = await verifyCloudWorkflow({ createPlatform, createWorkflow, request: stubCloudRequest() });
+const backend = join(dir, "miniapp", "backend");
+const cloudRoutes = (await moduleAt(join(backend, "src", "cloud-operations.js"))).default;
+assert.deepEqual([...cloudRoutes].sort(), ["delete", "insert", "query", "replace"]);
+assert.match(await readFile(join(backend, "src", "runtime-entry.js"), "utf8"), /import \{ Hono \} from "hono"/);
+runs.push("cloud-development-runtime-entry");
+const cfg = await json(join(dir, "miniapp", "qdmp-config.json"));
+assert.equal(cfg.databaseProvider, "managed-mongodb");
+assert.equal(cfg.runtime, "go");
+assert.equal(cfg.mongodb, undefined);
+assert.equal(cfg.appSecret, "${QDMP_APP_SECRET}");
+
+let cloudMongoVerified = false;
+if (process.env.QDMP_XHS_TEST_MONGO_URI) {
+  await cp(join(dirname(cli), "test", "fixtures", "xhs-cloud", "service_test.go"),
+    join(backend, "internal", "xhscloud", "service_test.go"));
+  const test = spawnSync("go", ["test", "-count=1", "-v", "./..."], {
+    cwd: backend, timeout: 120000, encoding: "utf8", env: {
+      ...process.env, QDMP_XHS_TEST_FRONTEND_PAGE: fieldPage,
+      QDMP_XHS_TEST_FRONTEND_SCRIPT: fileURLToPath(new URL("./cloud-cases.mjs", import.meta.url)),
+    },
+  });
+  if (test.error) throw test.error;
+  await writeFile(join(out, "cloud-mongodb-test.log"), test.stdout + test.stderr);
+  assert.equal(test.status, 0, test.stdout + test.stderr);
+  assert.match(test.stdout, /PASS: .*converted_field_card_through_EMP_adapter_and_MongoDB/);
+  runs.push("cloud-adapters-actual-local-mongodb");
+  cloudMongoVerified = true;
+}
 const supportedEvents = left.events.filter(event => event.disposition === "supported-candidate");
-assert.equal(supportedEvents.length, 18);
+assert.equal(supportedEvents.length, 22);
 for (const event of supportedEvents) {
   const identity = event.event + ":" + (event.action ?? event.field);
-  assert(execution.executed.has(identity), identity);
+  assert(execution.executed.has(identity) || cloudEvents.has(identity), identity);
   const expectedBinding = event.action ? "workflow.run('" + event.action + "')" : "workflow.update('" + event.field + "',";
   assert(vue.includes(expectedBinding), identity);
 }
@@ -200,7 +271,7 @@ for (const [width, height, layout, orientation] of layouts) {
 let fallback;
 observeViewport({}, "fixture", event => { fallback = event.viewport; })();
 assert.equal(fallback, null);
-runs.push("13-adapters-generated-workflow", "six-synthetic-viewports", "missing-viewport-fallback");
+runs.push("17-adapters-generated-workflow", "six-synthetic-viewports", "missing-viewport-fallback");
 
 const builds = [];
 if (values.build) {
@@ -237,11 +308,14 @@ const report = {
   ruleHash: left.rules.sha256,
   apiCoverage: left.apis.map(api => ({
     api: api.name, revision: api.revision, calls: api.calls.length,
-    evidence: execution.adapters.includes(api.name) ? "host-stub-pass" : "blocked-no-adapter",
+    evidence: execution.adapters.includes(api.name) ? "host-stub-pass" :
+      api.disposition === "service-required" ? cloudMongoVerified ? "local-mongodb-pass" : "cloud-host-stub-pass" : "blocked-no-adapter",
   })),
   supportedPassed: execution.adapters.length,
   eventCoverage,
   blockedVerified: left.blocked.length,
+  cloudAdaptersGenerated: left.cloudAdapted.length,
+  cloudMongoVerified,
   visibleBlockedActions: 0,
   viewports: layouts,
   builds,

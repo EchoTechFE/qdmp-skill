@@ -6,14 +6,14 @@
 
 使用包含 import 命令的 qdmp-cli。开发联调时使用目标分支的绝对路径执行 `node <cli>/index.js`。在待迁移源码目录之外创建验收目录的父目录。
 
-1. 执行 `qdmp import xhs scan <输入>`。确认来源证据、调用位置、规则修订和未解析调用。把未解析项与阻塞项列给用户。确认后使用同一输入执行转换。
+1. 执行 `qdmp import xhs scan <输入>`。确认来源证据、调用位置、规则修订和未解析调用。把未解析项、语义缺口和服务前置条件列给用户。确认后使用同一输入执行转换。
 2. 执行 `qdmp import xhs apply <输入> --profile <Skill目录>/migration/xhs-h5/emp-vue3.json --template <官方模板目录> --output <未存在的验收目录>`。真机测试时可以加入 `--app-id <已授权的测试AppID>`。用户已同意可转换子集时加入 `--preview-partial`。
-3. 在验收目录的 `miniapp/` 按官方模板安装锁定依赖，执行 `qdmp build`。构建成功且用户要求真机后，执行 `qdmp debug --no-build --json`，发二维码并监听日志。
+3. 在验收目录的 `miniapp/` 按官方模板安装锁定依赖，执行 `qdmp build`。存在云存储时，先跑本地 MongoDB 用例，再核对验收 App 的数据库和后端部署前置条件。开发后端验收就绪后使用 `qdmp debug --backend-deployment <deploymentId> --env prod --json` 重新构建预览包、发二维码并监听日志。
 4. 对照输入快照、CDN 规则摘要和构建标识更新验收报告。分别记录用户实际观察、Bridge 回包、阻塞和未验证项。
 
 `--rules <文件>` 用于离线重放。取同一轮 `scan/rules.json` 的原始字节，固定摘要不符时扫描和转换都失败。在线入口保持同一个公开 CDN 文件及编入 CLI 的原始摘要。
 
-分项阻塞原因、候选适配边界及真机用例见 [28 项 API 阻塞复核](blocked-api-review.md)。
+分项原因、候选适配边界及真机用例见 [API 阻塞复核](blocked-api-review.md)。命中同账号跨设备保存等云存储场景时，默认生成 EMP 的四项云 API 适配和托管 MongoDB 业务后端。见 [云存储语义转换](cloud-storage.md)。
 
 ## 本次涉及的仓库与改造
 
@@ -70,6 +70,12 @@ node fixtures/acceptance/run.mjs \
 ```
 
 从当前迁移目录执行。在线模式读取固定摘要 CDN 规则，加入 `--rules <已核对原始规则文件>` 可离线重放。需要复用模板依赖时传 `--frontend-deps <node_modules>`，验收程序会先比较对应锁文件。自动化结果写入 `automated-coverage.json`，逐项记录 API、H5 事件和拦截证据。真实宿主效果见[验收报告](coverage.md)。
+
+## 双端测试源码
+
+每次验收保留同一批次的小红书 H5 完整源码和千岛小程序工程。H5 使用 `source/` 源码快照，可从本地静态服务器打开页面与图卡流程，宿主能力到小红书 App 验证。千岛使用 `miniapp/` 的前端和生成的业务后端，构建后按已确认的测试环境在千岛 App 验证。测试仓库可存放两端源码，以及 `scan/rules.json`、`provenance.json` 和覆盖结果，用同一源码指纹和规则摘要对照两端。
+
+迁移规则和工具的改动范围为 `qdmp-skill`、`qdmp-cli`、对应的 CDN 内容和明确用于验收的测试项目。测试代码应使用合成数据，私有配置与凭据留在受保护的本地运行配置中。
 
 ## 验收产物
 

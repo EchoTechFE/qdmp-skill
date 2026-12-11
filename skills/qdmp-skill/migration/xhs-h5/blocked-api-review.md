@@ -1,6 +1,6 @@
-# 28 项 API 阻塞复核与文件候选
+# API 阻塞复核与文件候选
 
-公开 MVP 仍读取原 CDN 摘要，13 项预览、28 项阻塞。各 API 已能在扫描结果看到自己的阻塞原因。候选包独立保存，包含 18 项预览、23 项阻塞。候选包用于本地指定摘要的验收。原正式 CDN 文件及签名通道沿用当前配置。
+公开 MVP 仍读取原 CDN 摘要，13 项预览、28 项阻塞。CLI 将该包中的 4 项云存储识别为可生成的托管数据库服务组合，另有 24 项按原规则阻塞。候选包独立保存，包含 18 项预览、23 项阻塞。候选包用于本地指定摘要的验收。原正式 CDN 文件及签名通道沿用当前配置。
 
 本轮经生产 DevKit MCP 复核，版本为 0.4.5，目录包含 314 项 Bridge 和 42 项 OpenAPI。精确查询确认 `share`、`openPost`、`FileSystemManager.readdir`、`FileSystemManager.stat` 的契约仍为 `partial`。四项陀螺仪、`getFileStorageInfo` 和 `saveMediaToPhotosAlbum` 未出现在当前生产 Bridge 目录。[生产发现目录](https://openapi.qiandao.com/devkit/external-config.json)
 
@@ -23,10 +23,10 @@
 | `offGyroscopeChange` | 缺按监听器解绑和重复注册清理的宿主契约。 |
 | `AI.createModel` | 缺目标模型选择、鉴权、审核、限额及租户隔离方案。 |
 | `AI.generateText` | 缺目标后端以及结构化回包、超时、审核和用量边界。 |
-| `addCloudStorage` | 缺按千岛账号隔离的持久后端、批量写回和重试规则。 |
-| `updateCloudStorage` | 缺版本冲突、批量更新和重试幂等规则。 |
-| `queryCloudStorage` | 缺过滤条件、分页及账号隔离的目标契约。 |
-| `removeCloudStorage` | 缺按身份删除、部分失败与重复删除规则。 |
+| `addCloudStorage` | 已生成 MongoDB 新增适配，保留服务端 ID 和顺序对齐的逐项状态。本机数据库联调通过，真机待验证。 |
+| `updateCloudStorage` | 已生成整段内容替换适配，覆盖逐项状态和读回。本机数据库联调通过，真机待验证。 |
+| `queryCloudStorage` | 已生成按 ID 点查和列表分页适配，游标绑定账号和应用。本机数据库联调通过，真机待验证。 |
+| `removeCloudStorage` | 已生成作用域内幂等删除适配，重复删除及删除后更新均已在本机数据库验收。真机待验证。 |
 | `submitScore` | 缺产品确认及已授权的排行榜服务、提交幂等和身份规则。 |
 | `getRankList` | 缺排行、并列与分页的权威结果。 |
 | `getMyRank` | 缺账号身份映射与未上榜语义。 |

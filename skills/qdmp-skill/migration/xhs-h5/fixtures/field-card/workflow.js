@@ -335,7 +335,10 @@ function createWorkflow(state, host) {
     async cloudRestore() {
       requireApi("queryCloudStorage", 9510);
       const result = await mini.queryCloudStorage({ collection, limit: 20 });
-      if (!result.items.length) return report("云端没有观察备份。");
+      if (!result.items.length) {
+        cloudID = "";
+        return report("云端没有观察备份。");
+      }
       const item = result.items.find(value => value.id === cloudID) || result.items[0];
       restore(item.content);
       cloudID = item.id;
