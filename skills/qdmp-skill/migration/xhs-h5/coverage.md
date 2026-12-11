@@ -47,7 +47,7 @@
 | `saveImageToPhotosAlbum` | 1 | 1 | 预览已生成 | 待验证 |
 | `saveMediaToPhotosAlbum` | 1 | 1 | 阻塞 | 未调用 |
 | `setCloseRetentionEnabled` | 1 | 1 | 阻塞 | 未调用 |
-| `setKeepScreenOn` | 4 | 1 | 预览已生成 | 待验证 |
+| `setKeepScreenOn` | 4 | 1 | 预览已生成 | 同机两入口宿主均返回 `missing-handler`，见复测 |
 | `setStorage` | 5 | 1 | 预览已生成 | 待验证 |
 | `share` | 2 | 1 | 阻塞 | 未调用 |
 | `startGyroscope` | 1 | 1 | 阻塞 | 未调用 |
@@ -56,8 +56,8 @@
 | `submitScore` | 1 | 1 | 阻塞 | 未调用 |
 | `unlink` | 2 | 1 | 阻塞 | 未调用 |
 | `updateCloudStorage` | 1 | 1 | 已转换。本机整段替换、旧字段移除及部分失败通过 | 待跨设备读回 |
-| `vibrateLong` | 2 | 1 | 预览已生成 | 待验证 |
-| `vibrateShort` | 2 | 1 | 预览已生成 | 待验证 |
+| `vibrateLong` | 2 | 1 | 预览已生成 | 同机两入口宿主均返回 `missing-handler`，见复测 |
+| `vibrateShort` | 2 | 1 | 预览已生成 | 同机两入口宿主均返回 `missing-handler`，见复测 |
 | `writeFile` | 1 | 1 | 阻塞 | 未调用 |
 | `writeTempFile` | 1 | 1 | 预览已生成 | 待验证 |
 
@@ -134,3 +134,17 @@
 - CLI 核对 CDN v0.1.1 的原始 SHA-256。目录在线转换和 ZIP 离线转换的源码及后端指纹一致，均生成 Hono 开发 Runtime 的四条云存储路由。
 - 两份生成产物均通过开发 Worker 编译和本机 MongoDB 集成测试。登录使用合成换票，覆盖新增、查询、整段替换后读回、异账号隔离和删除后查空。
 - 指定开发 App 的重新生成版通过 Android 真机复测。日志确认新增读回一致、列表返回 1 条、整段替换后按 ID 读回一致、删除后的独立列表查询返回 0 条。新文案由操作者确认，替换与删除之间的独立恢复查询未进入本轮日志。
+
+## Android 设备反馈双入口复测
+
+2026-12-11 用同一台 vivo V2302A（Android 16、千岛 6.71.0、SDK 1.0.61）运行 `QD-BRIDGE-MINIMAL-1`。局域网 `develop` 与临时体验版 `trial` 使用相同的 5 个程序文件。`main/logic.js` 的 SHA-256 为 `7ef84f823c3df9df726f13fd7c61391179a49c3a71020b84640e4b3437801a81`。同一设备和客户端上，窗口数据有效，轻提示回调通过。
+
+| API 与入参 | develop | trial | 真机效果 |
+| --- | --- | --- | --- |
+| `vibrateShort`，`type: light` | 2 次 `missing-handler` | 1 次 `missing-handler` | 本轮振感未独立验证 |
+| `vibrateShort`，`type: heavy` | 1 次 `missing-handler` | 1 次 `missing-handler` | 本轮振感未独立验证 |
+| `vibrateLong`，无业务入参 | 1 次 `missing-handler` | 1 次 `missing-handler` | 本轮振感未独立验证 |
+| `setKeepScreenOn`，`true` | 1 次 `missing-handler` | 1 次 `missing-handler` | 开启失败，45 秒持续亮屏未验证 |
+| `setKeepScreenOn`，`false` | 1 次 `missing-handler` | 1 次 `missing-handler` | 本轮自动熄屏未独立验证 |
+
+两端方法均存在，`canIUse=false` 并进入失败回调。未返回数字错误码，`complete` 无有效负载。本批结论适用于上述宿主组合。测试 App 已恢复体验版 2 并读回原始 ZIP 摘要确认。三项在转换时仍生成条件适配；真机失败单列。小红书 API 规则包 v0.1.1 共 41 条，读回原始 SHA-256 为 `fd7ea100a1f4dda8c3b839df3b59bdd4df5813bfddf01a3918bcb75ad6b6fbde`，CLI 识别 13 项 Bridge 适配、4 项云接入和 24 项阻塞。`saveFile` 修订 2 仍为 `blocked`。[调用与验收规范](../../knowledge/bridge-api-guide.md#振动与屏幕常亮)

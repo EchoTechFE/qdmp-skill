@@ -2,7 +2,7 @@
 
 公开 MVP 仍读取原 CDN 摘要，13 项预览、28 项阻塞。CLI 将该包中的 4 项云存储识别为可生成的托管数据库服务组合，另有 24 项按原规则阻塞。候选包独立保存，包含 18 项预览、23 项阻塞。候选包用于本地指定摘要的验收。原正式 CDN 文件及签名通道沿用当前配置。
 
-本轮经生产 DevKit MCP 复核，版本为 0.4.5，目录包含 314 项 Bridge 和 42 项 OpenAPI。精确查询确认 `share`、`openPost`、`FileSystemManager.readdir`、`FileSystemManager.stat` 的契约仍为 `partial`。四项陀螺仪、`getFileStorageInfo` 和 `saveMediaToPhotosAlbum` 未出现在当前生产 Bridge 目录。[生产发现目录](https://openapi.qiandao.com/devkit/external-config.json)
+此前的文件与分享复核使用生产 DevKit MCP 0.4.5。2026-12-11 的生产目录读回为 314 项 Bridge 和 44 项 OpenAPI。此前精确查询确认 `share`、`openPost`、`FileSystemManager.readdir`、`FileSystemManager.stat` 的契约仍为 `partial`。四项陀螺仪、`getFileStorageInfo` 和 `saveMediaToPhotosAlbum` 未出现在当前生产 Bridge 目录。[生产发现目录](https://openapi.qiandao.com/devkit/external-config.json)
 
 ## 逐项原因与处理
 

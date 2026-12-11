@@ -10,10 +10,14 @@ function createHost() {
   const denied = new Set();
   let availableSize = { currentSize: 2, limitSize: 10240 };
   let coords = { latitude: "31.2", longitude: "121.5" };
-  const record = (name, transform = () => ({})) => ({ success, fail, ...input }) => {
+  const record = (name, transform = () => ({})) => ({ success, fail, complete, ...input }) => {
     calls.push({ name, input });
-    if (denied.has(name)) fail({ errCode: 403, errMsg: "测试权限拒绝" });
-    else success(transform(input));
+    if (denied.has(name)) {
+      fail({ errCode: 403, errMsg: "测试权限拒绝" });
+    } else {
+      success(transform(input));
+    }
+    complete?.();
   };
   const native = {
     getLaunchOptionsSync() { return { path: "pages/index/index", scene: 1001 }; },
@@ -67,8 +71,15 @@ export async function verifyWorkflow({ createPlatform, createWorkflow, enabled, 
     const before = events.length;
     await action();
     verify();
-    const phases = events.slice(before).filter(event => event.name === name).map(event => event.outcome);
-    assert.deepEqual(phases, ["started", "bridge-returned"], name);
+    const observations = events.slice(before).filter(event => event.name === name);
+    const isDeviceFeedback = ["vibrateShort", "vibrateLong", "setKeepScreenOn"].includes(name);
+    assert.deepEqual(observations.map(event => event.outcome), isDeviceFeedback
+      ? ["started", "native-started", "native-reply", "native-reply", "bridge-returned"]
+      : ["started", "bridge-returned"], name);
+    if (isDeviceFeedback) {
+      assert.deepEqual(observations.filter(event => event.outcome === "native-reply").map(({ source, result }) =>
+        [source, result]), [["success-callback", "accepted"], ["complete-callback", "observed"]]);
+    }
     tests.set(name, true);
   }
 
