@@ -1,0 +1,6 @@
+.layout { box-sizing: border-box; max-width: 540px; margin: 0 auto; padding: 18px; color: #1c332a; background: #edf4ef; }
+.heading { display: block; margin-bottom: 16px; font-size: 24px; font-weight: 700; }
+.field-label, .copy { display: block; margin: 8px 0; }
+.field, .action { box-sizing: border-box; width: 100%; min-height: 44px; margin: 8px 0; }
+.field { border: 1px solid #c1d3c7; border-radius: 8px; padding: 9px; color: #1c332a; background: #f5f8f5; }
+.action { border: 0; border-radius: 8px; background: #22654e; color: #fff; }

@@ -1,0 +1,10 @@
+.layout { box-sizing: border-box; max-width: 540px; margin: 0 auto; padding: 18px; color: #1c332a; background: #edf4ef; font-family: sans-serif; }
+.intro, .panel { display: block; margin-bottom: 14px; padding: 18px; border-radius: 14px; background: #fff; }
+.intro { background: #164938; color: #fff; }
+.layout h1, .heading { display: block; margin: 0 0 8px; font-size: 26px; font-weight: 700; }
+.layout h2, .subheading { display: block; margin: 0 0 12px; font-size: 19px; font-weight: 700; }
+.layout p, .copy { display: block; margin: 0 0 10px; line-height: 1.5; }
+.layout label, .field-label { display: block; margin: 8px 0 4px; font-size: 14px; font-weight: 600; }
+.layout input, .layout textarea, .field { box-sizing: border-box; width: 100%; min-height: 42px; margin-bottom: 8px; border: 1px solid #c1d3c7; border-radius: 8px; padding: 9px; color: #1c332a; background: #f5f8f5; }
+.layout button, .action { display: block; width: 100%; margin: 8px 0; min-height: 42px; border: 0; border-radius: 8px; padding: 7px; color: #fff; background: #22654e; font-size: 14px; }
+.layout canvas, .drawing { display: block; width: 300px; height: 180px; max-width: 100%; margin-top: 12px; background: #f5f8f5; }

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>散步文本验收</title>
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <main class="layout">
+    <h1>散步文本验收</h1>
+    <label for="note">观察笔记</label>
+    <textarea id="note" maxlength="100" placeholder="写下一件小事"></textarea>
+    <button id="make">创建文件并写入</button>
+    <button id="append">追加当前笔记</button>
+    <button id="read">读回文本</button>
+    <button id="remove">删除本次文件</button>
+    <p id="result" role="status"></p>
+  </main>
+</body>
+</html>
