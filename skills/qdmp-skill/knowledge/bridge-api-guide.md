@@ -212,83 +212,146 @@ qd.joinIsland({ islandId: '301964' })
 
 ### qd.openPost — 打开帖子发布页
 
-`qd.openPost` 在保留原有岛屿、应用和媒体参数的基础上，支持预填帖子标题、正文、SPU/Tag 标签以及发布成功后的业务跳转信息。`files` 和 `labels` 都需要先序列化为 JSON，再对 UTF-8 字节进行 Base64 编码；`bizData` 只需传 JSON 字符串，不需要进行 Base64 编码。不要直接传数组，也不要使用旧示例中的 `spuIds`、`tagIds`。
+用户点击发帖入口后，调用 `qd.openPost` 打开千岛原生发布页并预填内容。用户可以继续编辑、提交或取消，接口不会自动发帖。使用全局 `qd` 的回调形式，不依赖 `await Taro.openPost(...)` 判断发布结果。
 
 | 参数 | 类型 | 必填 | 说明 |
 | ---- | ---- | ---- | ---- |
-| `islandId` | `string` | 是 | 发布目标岛屿 ID |
-| `appId` | `string` | 是 | 当前千岛小程序 App ID |
-| `title` | `string` | 否 | 预填的帖子标题 |
-| `content` | `string` | 否 | 预填的帖子正文 |
-| `labels` | `string` | 否 | `{ id, type }[]` 的 UTF-8 Base64；`type` 使用 `spu` 或 `tag` |
-| `files` | `string` | 否 | 媒体描述数组的 UTF-8 Base64 |
-| `bizData` | `string` | 否 | 业务跳转信息的 JSON 字符串，结构为 `{ ShowTitle, path, query }`；不要进行 Base64 编码 |
-| `success` | `BridgeSuccessCallback` | 否 | 打开成功回调 |
-| `fail` | `BridgeFailCallback` | 否 | 打开失败回调 |
-| `complete` | `BridgeCompleteCallback` | 否 | 调用结束回调 |
+| `islandId` | `string` | 否 | 已知目标岛屿时传数字字符串。省略时由发布页引导用户选岛 |
+| `appId` | `string` | 否 | 从 `qd.getAccountInfoSync?.()?.miniProgram?.appId` 读取当前小程序身份。读不到时省略，由宿主处理，不传空串或打包配置中的固定值 |
+| `title`、`content` | `string` | 否 | 标题和正文传明文，保留正文换行 |
+| `labels` | `string` | 否 | 帖子底部关联的 SPU 或话题，编码前为 `{ id, type }[]` |
+| `files` | `string` | 否 | 预填图片数组，支持网络图片和本地临时图片。每张图可单独设置 `anchor`，不支持视频 |
+| `bizData` | `string` | 否 | 发布后的小程序回跳入口，传 `JSON.stringify({ ShowTitle, path, query })` |
+| `success` | `BridgeSuccessCallback` | 否 | 检查 `result` 与 `errMsg`，区分提交、取消、失败及结果未知 |
+| `fail` | `BridgeFailCallback` | 否 | 调用失败，保留原始错误 |
+| `complete` | `BridgeCompleteCallback` | 否 | 调用结束时清理状态，不能据此认定已提交 |
 
-`bizData` 字段名区分大小写：`ShowTitle` 是跳转入口展示文案；`path` 是小程序内页面路由，不带开头的 `/`；`query` 是开发者根据目标页面自定义的参数串，不带开头的 `?`。保留 `ShowTitle`，并用 `path` 和 `query` 替代原有的 `DaoLink`。下方的 `pages/view/index` 与 `patternId=${normalizedPatternId}` 仅是图案详情场景示例，不是固定值。
+#### 调用与编码
 
-网络图片使用 `fileType: 'url'`；通过 `qd.chooseImage` 得到的本地临时路径使用 `fileType: 'file'`：
+将 [open-post.mjs](../assets/open-post.mjs) 复制到项目中，按实际位置导入。下例的 `openPublisher` 接收未编码的草稿，`buildOpenPostParams` 负责读取当前 `appId`、校验并编码。直接组装 Bridge 参数时也遵循以下规则。
+
+- `files` 和 `labels` 分别先 `JSON.stringify`，再对 UTF-8 字节做 Base64 编码。图上的 `anchor` 随所属图片一起编码。不要把原始数组传给 Bridge，也不要直接对中文调用 `btoa`。
+- `labels[].id` 使用正整数字符串，长 ID 从数据源到调用全程避免转成 `Number`。用 `{ id: spuId, type: 'spu' }` 关联商品，用 `{ id: tagId, type: 'tag' }` 关联话题，省略旧字段 `spuIds`、`tagIds`。
+- `bizData` 只做 JSON 序列化，不做 Base64。保留大小写 `ShowTitle`，用 `path` 和 `query` 替代 `DaoLink`。页面路径不带开头的 `/`，查询串不带开头的 `?`，无参数时传空串。
 
 ```js
-import { utf8ToBase64 } from '@/utils/base64'
+import { buildOpenPostParams, readOpenPostResult } from './open-post.mjs'
 
-const files = [
-  {
-    mimeType: 'image',
-    fileType: 'url',
-    value: 'https://public.qiandaocdn.com/interior/images/f8H2svWMB0f.jpg'
+function openPublisher(draft, onResult) {
+  if (typeof qd === 'undefined' || typeof qd.openPost !== 'function') {
+    onResult('failed', new Error('当前环境不支持原生发帖'))
+    return
   }
-]
 
-const labels = [
-  { id: '1035310528576136310', type: 'spu' },
-  { id: '1035310536092327061', type: 'spu' },
-  { id: '1888802', type: 'tag' }
-]
-
-const normalizedPatternId = String(patternId).trim()
-const bizData = {
-  ShowTitle: '查看详情',
-  path: 'pages/view/index',
-  query: `patternId=${normalizedPatternId}`
+  try {
+    qd.openPost({
+      ...buildOpenPostParams(qd, draft),
+      success(res) {
+        onResult(readOpenPostResult(res), res)
+      },
+      fail(err) {
+        onResult('failed', err)
+      }
+    })
+  } catch (err) {
+    onResult('failed', err)
+  }
 }
-
-qd.openPost({
-  islandId: '300358',
-  appId: 'xxxxxxxx',
-  title: '帖子标题',
-  content: '帖子正文',
-  labels: utf8ToBase64(JSON.stringify(labels)),
-  files: utf8ToBase64(JSON.stringify(files)),
-  bizData: JSON.stringify(bizData)
-})
 ```
 
-本地图片示例：
+只发本地图片时，从 `qd.chooseImage` 的成功结果取临时路径。下文的 `onResult` 由调用方提供，接收状态和原始结果。
 
 ```js
-const res = await qd.chooseImage({
-  count: 1,
-  sizeType: ['compressed'],
-  sourceType: ['album', 'camera']
-})
-
-const files = [
-  {
-    mimeType: 'image',
-    fileType: 'file',
-    value: res.tempFilePaths[0]
-  }
-]
-
-qd.openPost({
-  islandId: '300358',
-  appId: 'xxxxxxxx',
-  files: utf8ToBase64(JSON.stringify(files))
-})
+const res = await qd.chooseImage({ count: 1, sourceType: ['album', 'camera'] })
+const filePath = res.tempFilePaths?.[0]
+if (filePath) {
+  openPublisher({ files: [{ mimeType: 'image', fileType: 'file', value: filePath }] }, onResult)
+}
 ```
+
+#### 呼吸点标签和按钮标签
+
+在对应图片的 `files[].anchor` 数组里配置可点击的标签。每项都要传 `showType`。下表是推荐搭配，`showType` 指定呈现样式，`link` 指定跳转目标。
+
+| 名称 | `showType` | 推荐放置的链接 | 示例 |
+| ---- | ---- | ---- | ---- |
+| **呼吸点标签** | `imageLabel` | SPU 详情链接 | 放在图中的商品旁，点击查看该款详情 |
+| **按钮标签** | `button` | 小程序链接 | 放在图片留白处，点击进入小程序生成同款 |
+
+**不确定样式时，建议先在同一张图上模拟两种效果。** 在开发预览页用脉冲圆点和文案模拟呼吸点标签，用带底色的文案模拟按钮标签。调整位置，看看能否一眼分清两个入口、是否遮挡商品。再用下例打开千岛 App 原生发布页对照。该页面可以真实发帖，只试样式时看完直接取消。实际外观与点击范围以客户端为准。
+
+每张图最多 6 个标签，每个 `text` 最多 15 个字。关联 SPU 时同时传 `relatedType: 'SPU'` 和非空字符串 `relatedId`，不关联时同时省略。这里的 `'SPU'` 为大写，与帖子底部 `labels[].type` 的 `'spu'` 分开设置。
+
+下例中，`spuDetailUrl` 是业务已验证且与 `spuId` 对应的 SPU 详情链接。`posterUrl` 是主图，`coverUrl` 和 `iconUrl` 是两种标签的配图。`targetAppId` 是按钮标签要打开的小程序 ID，`patternId` 是图案 ID 字符串。
+
+**按钮标签和发布后回跳各自携带页面参数。** 按钮标签进入同款制作页，需把完整查询串编码一次放入小程序链接。`bizData` 进入搭配详情页，`query` 直接传页面查询串。两处路径按项目实际路由替换。
+
+```js
+function openOutfitDraft({ posterUrl, spuId, spuDetailUrl, coverUrl, targetAppId, iconUrl, patternId }, onResult) {
+  const query = `patternId=${encodeURIComponent(patternId)}`
+  const miniAppUrl = `https://qiandao.com/miniapp?appId=${encodeURIComponent(targetAppId)}`
+    + `&path=pages/create/index&query=${encodeURIComponent(query)}`
+
+  openPublisher({
+    title: '我的搭配',
+    content: '点图中的商品查看详情，也可以生成自己的搭配。',
+    labels: [{ id: spuId, type: 'spu' }],
+    files: [{
+      mimeType: 'image/jpeg',
+      fileType: 'url',
+      value: posterUrl,
+      anchor: [
+        {
+          showType: 'imageLabel', // 呼吸点标签
+          text: '查看商品',
+          link: spuDetailUrl,
+          relatedType: 'SPU',
+          relatedId: spuId,
+          image: { mimeType: 'image', fileType: 'url', value: coverUrl },
+          position: {
+            deltaAngle: 0,
+            centerPointRatio: { x: 0.35, y: 0.4 },
+            sizeRatio: { width: 0.3, height: 0.1 }
+          }
+        },
+        {
+          showType: 'button', // 按钮标签
+          text: '生成同款',
+          link: miniAppUrl,
+          image: { mimeType: 'image', fileType: 'url', value: iconUrl },
+          position: {
+            deltaAngle: 0,
+            centerPointRatio: { x: 0.5, y: 0.85 },
+            sizeRatio: { width: 0.4, height: 0.12 }
+          }
+        }
+      ]
+    }],
+    bizData: {
+      ShowTitle: '查看搭配',
+      path: 'pages/view/index',
+      query
+    }
+  }, onResult)
+}
+```
+
+`position` 按图片实际显示区域换算。`aspectFit` 模式先扣掉容器留白。`sizeRatio` 的宽高比例取值在 (0, 1]，`centerPointRatio` 表示标签中心。未旋转时，横坐标限定在 `[width / 2, 1 - width / 2]`，纵坐标同理。使用 `movable-view` 时，先从标签左上角像素坐标减去图片起点，再加上标签宽高的一半，最后分别除以图片显示宽高。
+
+#### 处理回调与真机验证
+
+部分客户端会把取消或加载失败也交给 `success`。`readOpenPostResult` 返回以下本地状态，第二个回调参数保留原始结果。
+
+| 本地状态 | 收到的结果 | 页面处理 |
+| ---- | ---- | ---- |
+| `cancelled` | `result === 'cancel'` 或 `errMsg === 'openPost:cancel'` | 保留草稿，允许重新打开 |
+| `failed` | `result === 'fail'`、`openPost:fail`、`openPost:loaderror` 等错误，或进入 `fail` | 检查 `code`、`reason`、`errMsg`，提示用户手动重试 |
+| `submitted` | 明确返回 `result === 'success'` 且无取消或错误信号 | 提示已提交，可读取 `post_id` |
+| `unknown` | 仅有 `openPost:ok` 或缺少明确结果 | 提示用户在千岛确认，不能宣称已发布或发放奖励 |
+
+页面发起调用时防止重复点击。旧容器返回时可能没有回调，可在 `useDidHide` 记录本次离开，在 `useDidShow` 确认返回后释放加载状态。返回页面本身不能证明提交成功。
+
+在目标 iOS 和 Android 客户端做[真机调试](./development-guide.md#真机调试)。旧版可能忽略 `anchor`，需要核对两种标签在发布页和大图中的位置，删图后标签应随图移除，新加普通图不继承标签。核对取消和失败不会误报成功。验证发布后的跳转时，用获准发布的测试帖分别检查 SPU 详情、小程序入口和 `bizData` 回跳。
 
 ### `qd.cancelWish` — 取消一条想要记录
 
