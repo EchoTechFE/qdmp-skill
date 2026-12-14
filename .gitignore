@@ -4,3 +4,4 @@ test
 !/test/
 /test/*
 !/test/prd-inventory.test.mjs
+!/test/open-post.test.mjs
