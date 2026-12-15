@@ -33,7 +33,7 @@ skills/
 
 ### 已安装旧版的升级与诊断
 
-当前版本 1.1.25 涵盖三个宿主的插件包和四个 Skill。可以用自己的图片[本地预览千岛发帖效果](skills/qdmp-skill/knowledge/bridge-api-guide.md#用自己的图片预览发帖效果)，对比图片贴纸和点状按钮。
+当前版本 1.1.26 涵盖三个宿主的插件包和四个 Skill。可以用自己的图片[本地预览千岛发帖效果](skills/qdmp-skill/knowledge/bridge-api-guide.md#用自己的图片预览发帖效果)，对比关联 SPU 的呼吸点标签和跳转小程序的按钮标签。
 
 新项目绑定 AppID 时同步核对根配置、前端公开配置与 `frontend/project.config.json.appid`。
 

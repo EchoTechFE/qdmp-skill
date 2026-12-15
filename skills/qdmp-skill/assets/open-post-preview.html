@@ -48,7 +48,8 @@
     height: 40px; width: max-content; background: white; box-shadow: 0 1px 10px rgb(0 0 0 / 8%);
     border-radius: 8px; color: #000; font: 500 16px/24px "PingFang SC", sans-serif; white-space: nowrap;
   }
-  .cover { object-fit: cover; width: 20px; height: 20px; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1px #0000000c }
+  .app-icon, .target img { object-fit: cover; width: 20px; height: 20px; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1px #0000000c }
+  .target { margin-left: auto; display: flex; gap: 6px; align-items: center; font-size: 13px; color: #69647e; font-weight: 400 }
   .arrow { margin-left: -4px; color: #918b9f }
   .corner { position: absolute; top: -2px; left: -2px }
   .corner.end { top: auto; left: auto; bottom: -2px; right: -2px; transform: rotate(180deg) }
@@ -93,7 +94,7 @@
     </div>
   </header>
   <input hidden type="file" accept="image/*" id="file">
-  <input hidden type="file" accept="image/*" id="cover-file">
+  <input hidden type="file" accept="image/*" id="icon-file">
   <div class="empty">
     <svg width="122" height="96" viewBox="0 0 122 96" aria-hidden="true">
       <rect x="22" y="9" width="76" height="64" rx="10" fill="#dfd8ff" transform="rotate(-12 60 41)"/>
@@ -107,7 +108,7 @@
       </g>
     </svg>
     <h2>用自己的图片看发帖效果</h2>
-    <p>拖入或粘贴主图，对比图片贴纸和点状按钮。</p>
+    <p>拖入或粘贴主图，对比 SPU 呼吸点和小程序按钮。</p>
     <button class="action primary" id="start">选择主图</button>
     <small>图片仅在本地预览，不会上传或发帖。</small>
   </div>
@@ -117,14 +118,14 @@
       <label>预览方式
         <select id="mode">
           <option value="compare">同图并排对比</option>
-          <option value="imageLabel">仅图片标签</option>
-          <option value="button">仅点状按钮</option>
+          <option value="imageLabel">仅呼吸点标签（SPU）</option>
+          <option value="button">仅按钮标签（小程序）</option>
           <option value="both">同图叠加</option>
         </select>
       </label>
-      <div class="tools" id="sticker-options">
-        <label>贴纸文案 <input id="caption" value="查看详情" placeholder="最多 15 个字"></label>
-        <button class="action" id="thumbnail">更换缩略图</button>
+      <div class="tools" id="button-options">
+        <label>按钮文案 <input id="caption" placeholder="最多 15 个字"></label>
+        <button class="action" id="icon-picker" title="图标仅供模拟，不传入 button.image">更换小程序图标</button>
       </div>
     </div>
     <div class="boards"></div>
@@ -136,17 +137,25 @@
 </main>
 <template id="panel">
   <section>
-    <h2><span></span><code></code></h2>
+    <h2><span></span><code></code><small class="target"></small></h2>
     <div class="canvas"><div class="picture"><img class="poster" alt="发帖主图"></div></div>
     <div class="row"><output></output><button class="link">复制位置</button></div>
   </section>
 </template>
-<template id="sticker">
+<!-- 模板 ID 与 showType 一致。商品封面不画在呼吸点上，小程序图标仅用于预览。 -->
+<template id="imageLabel" data-name="呼吸点标签" data-target="SPU 详情">
+  <span class="dot"></span>
+</template>
+<template id="button" data-name="按钮标签" data-target="小程序">
   <span class="sticker">
     <svg class="corner" width="13" height="16" viewBox="0 0 13 16">
       <path d="M2 13.5V8Q2 2 8 2h2.5v4.7H8Q6.5 6.7 6.5 8v5.5Z" fill="#ebeaf3" stroke="white" stroke-linejoin="round" stroke-width="4" paint-order="stroke"/>
     </svg>
-    <img class="cover" alt="">
+    <svg class="app-icon" viewBox="0 0 20 20" aria-hidden="true">
+      <rect width="20" height="20" fill="#8066ef"/>
+      <path d="M5 5h4v4H5zm6 0h4v4h-4zM5 11h4v4H5z" fill="white"/>
+      <circle cx="13" cy="13" r="2.4" fill="#e9ff99"/>
+    </svg>
     <span class="title"></span>
     <svg class="arrow" width="12" height="12" viewBox="0 0 12 12"><path d="m4 2 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </span>
@@ -160,55 +169,73 @@
   const preset = JSON.parse(document.querySelector('#preset').textContent);
   const mode = document.querySelector('#mode');
   const caption = document.querySelector('#caption');
-  const coverFile = document.querySelector('#cover-file');
+  const iconFile = document.querySelector('#icon-file');
   const status = document.querySelector('.status');
   mode.value = preset.type || 'compare';
-  caption.value = preset.text || '查看详情';
+  const defaultCaption = '做同款';
+  caption.value = preset.text || defaultCaption;
   let imageURL = preset.image;
-  let coverURL = preset.cover;
+  let appIconURL = preset.appIcon;
   let centers = {};
   let layouts = [];
   const observer = new ResizeObserver(() => layouts.forEach(fit => fit()));
 
-  // 以透明按钮表示点击热区，内部单独渲染贴纸或圆点。
+  function showAppIcon(card) {
+    if (!appIconURL) return;
+    const icon = new Image();
+    icon.className = 'app-icon';
+    icon.alt = '';
+    icon.src = appIconURL;
+    card.querySelector('.app-icon').replaceWith(icon);
+  }
+
+  // 透明热区只负责定位，外观由对应的 showType 模板决定。
   function addAnchor(picture, type, index) {
     const el = document.createElement('button');
     el.className = 'anchor';
     el.dataset.type = type;
-    const name = type === 'imageLabel' ? '贴纸' : '圆点';
+    const template = document.getElementById(type);
+    const { name, target } = template.dataset;
     el.setAttribute('aria-label', name);
     el.style.setProperty('--delay', index * 90 + 'ms');
-    if (type === 'imageLabel') {
-      el.append(document.querySelector('#sticker').content.cloneNode(true));
+    el.append(template.content.cloneNode(true));
+    if (type === 'button') {
       const card = el.firstElementChild;
-      card.querySelector('.title').textContent = caption.value || '查看详情';
-      card.querySelector('.cover').src = coverURL || imageURL;
+      card.querySelector('.title').textContent = caption.value || defaultCaption;
+      showAppIcon(card);
       const end = card.querySelector('.corner').cloneNode(true);
       end.classList.add('end');
       card.append(end);
-    } else {
-      const dot = document.createElement('span');
-      dot.className = 'dot';
-      el.append(dot);
     }
     picture.append(el);
 
     const section = picture.closest('section');
     const output = section.querySelector('output');
     const copy = section.querySelector('.link');
+    const destination = section.querySelector('.target');
     const center = centers[type];
     const size = {};
-    function select() {
-      section.position = { deltaAngle: 0, centerPointRatio: center, sizeRatio: size };
+    function updateCoordinates() {
       output.textContent = name + ' · X ' + center.x.toFixed(3) + '  Y ' + center.y.toFixed(3);
       copy.textContent = '复制位置';
+    }
+    function select() {
+      section.position = { deltaAngle: 0, centerPointRatio: center, sizeRatio: size };
+      destination.textContent = target;
+      if (type === 'imageLabel' && preset.cover) {
+        const cover = new Image();
+        cover.src = preset.cover;
+        cover.alt = 'SPU 封面';
+        destination.prepend(cover);
+      }
+      updateCoordinates();
     }
     function place(x, y) {
       center.x = clamp(x, size.width);
       center.y = clamp(y, size.height);
       el.style.left = center.x * 100 + '%';
       el.style.top = center.y * 100 + '%';
-      if (section.position?.centerPointRatio === center) select();
+      if (section.position?.centerPointRatio === center) updateCoordinates();
     }
     let drag;
     el.onfocus = select;
@@ -251,8 +278,7 @@
   function panel(types) {
     const section = document.querySelector('#panel').content.firstElementChild.cloneNode(true);
     boards.append(section);
-    const names = { imageLabel: '图片标签', button: '点状按钮标签' };
-    section.querySelector('h2 span').textContent = types.length === 2 ? '同图叠加' : names[types[0]];
+    section.querySelector('h2 span').textContent = types.length === 2 ? '同图叠加' : document.getElementById(types[0]).dataset.name;
     section.querySelector('code').textContent = types.join(' + ');
     const canvas = section.querySelector('.canvas');
     const picture = section.querySelector('.picture');
@@ -301,18 +327,18 @@
     document.querySelector('.empty').hidden = true;
     document.querySelector('header .tools').hidden = false;
     document.querySelector('#editor').hidden = false;
-    document.querySelector('#sticker-options').hidden = mode.value === 'button';
+    document.querySelector('#button-options').hidden = mode.value === 'imageLabel';
     const panels = { compare: [['imageLabel'], ['button']], both: [['imageLabel', 'button']] };
     layouts = (panels[mode.value] || [[mode.value]]).map(panel);
     replay();
   }
 
   function reset() {
-    centers = { imageLabel: { x: .5, y: .75 }, button: { x: .5, y: .42 } };
+    centers = { imageLabel: { x: .35, y: .4 }, button: { x: .75, y: .75 } };
     render();
   }
 
-  async function loadImage(file, isCover = false) {
+  async function loadImage(file, isAppIcon = false) {
     if (!file) return;
     const url = URL.createObjectURL(file);
     const image = new Image();
@@ -326,12 +352,12 @@
       return;
     }
     status.hidden = true;
-    const previous = isCover ? coverURL : imageURL;
+    const previous = isAppIcon ? appIconURL : imageURL;
     if (previous?.startsWith('blob:')) URL.revokeObjectURL(previous);
-    if (isCover) {
-      coverURL = url;
-      const cover = boards.querySelector('.cover');
-      if (cover) cover.src = url;
+    if (isAppIcon) {
+      appIconURL = url;
+      const card = boards.querySelector('.sticker');
+      if (card) showAppIcon(card);
     } else {
       imageURL = url;
       reset();
@@ -343,10 +369,10 @@
   }
 
   document.querySelector('#start').onclick = document.querySelector('#choose').onclick = () => file.click();
-  document.querySelector('#thumbnail').onclick = () => coverFile.click();
-  for (const input of [file, coverFile]) {
+  document.querySelector('#icon-picker').onclick = () => iconFile.click();
+  for (const input of [file, iconFile]) {
     input.onchange = () => {
-      loadImage(input.files[0], input === coverFile);
+      loadImage(input.files[0], input === iconFile);
       input.value = '';
     };
   }
@@ -369,7 +395,7 @@
   caption.oninput = event => {
     if (event.isComposing) return;
     caption.value = Array.from(caption.value).slice(0, 15).join('');
-    boards.querySelector('.title').textContent = caption.value || '查看详情';
+    boards.querySelector('.title').textContent = caption.value || defaultCaption;
     layouts.forEach(fit => fit());
   };
   mode.onchange = render;
