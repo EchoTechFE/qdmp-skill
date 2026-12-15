@@ -48,7 +48,7 @@
     height: 40px; width: max-content; background: white; box-shadow: 0 1px 10px rgb(0 0 0 / 8%);
     border-radius: 8px; color: #000; font: 500 16px/24px "PingFang SC", sans-serif; white-space: nowrap;
   }
-  .app-icon, .target img { object-fit: cover; width: 20px; height: 20px; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1px #0000000c }
+  .app-icon { object-fit: cover; width: 20px; height: 20px; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1px #0000000c }
   .target { margin-left: auto; display: flex; gap: 6px; align-items: center; font-size: 13px; color: #69647e; font-weight: 400 }
   .arrow { margin-left: -4px; color: #918b9f }
   .corner { position: absolute; top: -2px; left: -2px }
@@ -125,7 +125,7 @@
       </label>
       <div class="tools" id="button-options">
         <label>按钮文案 <input id="caption" placeholder="最多 15 个字"></label>
-        <button class="action" id="icon-picker" title="图标仅供模拟，不传入 button.image">更换小程序图标</button>
+        <button class="action" id="icon-picker" title="对应按钮标签的 image 字段，选图仅用于本地预览">更换按钮图标</button>
       </div>
     </div>
     <div class="boards"></div>
@@ -142,7 +142,7 @@
     <div class="row"><output></output><button class="link">复制位置</button></div>
   </section>
 </template>
-<!-- 模板 ID 与 showType 一致。商品封面不画在呼吸点上，小程序图标仅用于预览。 -->
+<!-- 模板 ID 与 showType 一致。只有按钮标签支持 image。 -->
 <template id="imageLabel" data-name="呼吸点标签" data-target="SPU 详情">
   <span class="dot"></span>
 </template>
@@ -222,12 +222,6 @@
     function select() {
       section.position = { deltaAngle: 0, centerPointRatio: center, sizeRatio: size };
       destination.textContent = target;
-      if (type === 'imageLabel' && preset.cover) {
-        const cover = new Image();
-        cover.src = preset.cover;
-        cover.alt = 'SPU 封面';
-        destination.prepend(cover);
-      }
       updateCoordinates();
     }
     function place(x, y) {
