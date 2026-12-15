@@ -2,17 +2,18 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>图上标签预览 · qd.openPost</title>
+<title>发帖效果预览 · qd.openPost</title>
 <style>
+  [hidden] { display: none !important }
   * { box-sizing: border-box }
   body { margin: 0; background: #f6f6fa; color: #201e2d; font: 14px/1.5 -apple-system, "PingFang SC", sans-serif }
   main { width: min(854px, 100% - 32px); margin: clamp(20px, 5vh, 56px) auto }
-  header, .tools, .row, h1, h2, .action, label { display: flex; align-items: center; gap: 8px }
+  header, .tools, .row, h1, h2, .action, label, .settings { display: flex; align-items: center; gap: 8px }
   header, .row { justify-content: space-between }
   header { margin-bottom: 22px; flex-wrap: wrap; gap: 16px }
   h1, h2 { margin: 0; font-weight: 600 }
   h1 { font-size: 22px; letter-spacing: -.5px }
-  h2 { font-size: 16px }
+  h2 { flex-wrap: wrap; font-size: 16px }
   code, output { white-space: pre; font: 12px/1.4 ui-monospace, Menlo, monospace; color: #69647e; letter-spacing: 0 }
   h2 code { background: #f3f2f8; border-radius: 5px; padding: 3px 6px }
   .tools { flex-wrap: wrap }
@@ -47,7 +48,7 @@
     height: 40px; width: max-content; background: white; box-shadow: 0 1px 10px rgb(0 0 0 / 8%);
     border-radius: 8px; color: #000; font: 500 16px/24px "PingFang SC", sans-serif; white-space: nowrap;
   }
-  .cover { width: 20px; height: 20px; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1px #0000000c }
+  .cover { object-fit: cover; width: 20px; height: 20px; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1px #0000000c }
   .arrow { margin-left: -4px; color: #918b9f }
   .corner { position: absolute; top: -2px; left: -2px }
   .corner.end { top: auto; left: auto; bottom: -2px; right: -2px; transform: rotate(180deg) }
@@ -68,84 +69,120 @@
     .tools { gap: 6px }
     .action { padding: 7px 9px }
   }
+  .empty { padding: clamp(40px, 10vh, 96px) 16px; text-align: center; border-radius: 22px; background: white; border: 1.5px dashed #c7c3da }
+  .empty h2 { margin: 12px auto 6px; justify-content: center; font-size: 20px }
+  .empty p { margin: 0; color: #777489 }
+  .empty button { margin: 24px auto 14px; padding: 10px 28px; font-size: 15px }
+  .empty small { color: #78758a }
+  .dragging { outline: 2px dashed #7258ec; outline-offset: 6px }
+  .settings { flex-wrap: wrap; justify-content: space-between; margin: 0 0 16px; gap: 10px }
+  .settings select, .settings input { border: 1px solid #dddce7; background: white; color: inherit; font: inherit; padding: 8px; border-radius: 8px }
+  .settings input { width: min(180px, 40vw) }
+  .settings label { margin: 0 }
+  .boards.single { grid-template-columns: minmax(0,417px); justify-content: center }
+  .title { max-width: 280px; overflow: hidden; text-overflow: ellipsis }
+  .status { color: #aa3144; text-align: center }
 </style>
 <main>
   <header>
-    <h1>图上标签预览 <code>qd.openPost</code></h1>
-    <div class="tools">
+    <h1>发帖效果预览 <code>qd.openPost</code></h1>
+    <div class="tools" hidden>
       <label><input type="checkbox" id="zones">显示热区</label>
-      <button type="button" class="action" id="replay">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2v4h4M2.4 6a6 6 0 1 1 .3 5"/></svg>
-        重播动效
-      </button>
-      <button type="button" class="action primary" id="choose">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><rect x="1.5" y="2" width="13" height="12" rx="2"/><path d="m2 12 3-3 2 2 4-5 3 4"/><circle cx="5" cy="6" r="1"/></svg>
-        更换主图
-      </button>
-      <input hidden type="file" accept="image/*" id="file">
+      <button class="action" id="replay">重播动效</button>
+      <button class="action primary" id="choose">更换主图</button>
     </div>
   </header>
-  <div class="boards">
-    <section>
-      <h2>图片标签 <code>imageLabel</code></h2>
-      <div class="canvas"><div class="picture"><img class="poster" src="open-post-quiz.svg" alt="拼豆知识大挑战成绩单"></div></div>
-      <div class="row"><output></output><button class="link">复制位置</button></div>
-    </section>
-    <section>
-      <h2>点状按钮标签 <code>button</code></h2>
-      <div class="canvas"><div class="picture"><img class="poster" src="open-post-rank.svg" alt="剧本排名图"></div></div>
-      <div class="row"><output></output><button class="link">复制位置</button></div>
-    </section>
+  <input hidden type="file" accept="image/*" id="file">
+  <input hidden type="file" accept="image/*" id="cover-file">
+  <div class="empty">
+    <svg width="122" height="96" viewBox="0 0 122 96" aria-hidden="true">
+      <rect x="22" y="9" width="76" height="64" rx="10" fill="#dfd8ff" transform="rotate(-12 60 41)"/>
+      <g transform="rotate(7 64 48)">
+        <rect x="23" y="16" width="84" height="68" rx="12" fill="#fff" stroke="#ece9fc" stroke-width="2"/>
+        <rect x="30" y="23" width="70" height="54" rx="6" fill="#f1edff"/>
+        <circle cx="49" cy="38" r="7" fill="#f9b443"/>
+        <path d="M30 62 45 49Q48 46 52 50L81 77H36Q30 77 30 71Z" fill="#b6a4ff"/>
+        <path d="M43 77 75 40Q78 36 82 40L100 58V71Q100 77 94 77Z" fill="#8269ee"/>
+        <circle cx="81" cy="56" r="8" fill="#000" opacity=".4"/><circle cx="81" cy="56" r="3" fill="white"/>
+      </g>
+    </svg>
+    <h2>用自己的图片看发帖效果</h2>
+    <p>拖入或粘贴主图，对比图片贴纸和点状按钮。</p>
+    <button class="action primary" id="start">选择主图</button>
+    <small>图片仅在本地预览，不会上传或发帖。</small>
   </div>
-  <div class="row hint">
-    <span>拖动标签调整位置，方向键微调。更换主图可在同一张图上对比两种样式。</span>
-    <button class="link" id="reset">恢复示例</button>
+  <p class="status" role="alert" hidden></p>
+  <div id="editor" hidden>
+    <div class="settings">
+      <label>预览方式
+        <select id="mode">
+          <option value="compare">同图并排对比</option>
+          <option value="imageLabel">仅图片标签</option>
+          <option value="button">仅点状按钮</option>
+          <option value="both">同图叠加</option>
+        </select>
+      </label>
+      <div class="tools" id="sticker-options">
+        <label>贴纸文案 <input id="caption" value="查看详情" placeholder="最多 15 个字"></label>
+        <button class="action" id="thumbnail">更换缩略图</button>
+      </div>
+    </div>
+    <div class="boards"></div>
+    <div class="row hint">
+      <span>拖动标签或用方向键微调。仅在本地模拟，不上传、不发帖。</span>
+      <button class="link" id="reset">重置位置</button>
+    </div>
   </div>
 </main>
-
-<!-- 贴纸、点位、热区分层。示例图标可替换为 imageLabel.image 对应的本地缩略图。 -->
+<template id="panel">
+  <section>
+    <h2><span></span><code></code></h2>
+    <div class="canvas"><div class="picture"><img class="poster" alt="发帖主图"></div></div>
+    <div class="row"><output></output><button class="link">复制位置</button></div>
+  </section>
+</template>
 <template id="sticker">
   <span class="sticker">
     <svg class="corner" width="13" height="16" viewBox="0 0 13 16">
       <path d="M2 13.5V8Q2 2 8 2h2.5v4.7H8Q6.5 6.7 6.5 8v5.5Z" fill="#ebeaf3" stroke="white" stroke-linejoin="round" stroke-width="4" paint-order="stroke"/>
     </svg>
-    <svg class="cover" viewBox="0 0 20 20" aria-hidden="true">
-      <rect width="20" height="20" fill="#aa916a"/>
-      <path fill="#513631" d="M1 20Q0 5 10 6t9 14"/>
-      <circle cx="10" cy="12" r="6.6" fill="#ffdab4"/>
-      <path d="M3 8 5 2h10l2 6 2 2H1Z" fill="#be9b69"/><path d="M2 9h16" stroke="#806042" stroke-width="2"/>
-      <circle cx="10" cy="5" r="2" fill="#78c3d8" stroke="#fff0b9"/>
-      <path d="M7 11v2m6-2v2" stroke="#382729" stroke-width="1.5"/><path d="M9 15h2" stroke="#bf6a59"/>
-      <path d="M3 20q7-5 14 0" fill="#fff"/>
-    </svg>
+    <img class="cover" alt="">
     <span class="title"></span>
     <svg class="arrow" width="12" height="12" viewBox="0 0 12 12"><path d="m4 2 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </span>
 </template>
+<script id="preset" type="application/json">{}</script>
 <script>
   const boards = document.querySelector('.boards');
   const file = document.querySelector('#file');
   const zones = document.querySelector('#zones');
   const clamp = (n, extent) => Math.max(extent / 2, Math.min(1 - extent / 2, n));
-  const sticker = (text, x, y) => ({ showType: 'imageLabel', text, x: x / 375, y: y / 500 });
-  const point = (x, y, number = 1) => ({ showType: 'button', number, x: x / 375, y: y / 500 });
-  const samples = [
-    [sticker('拼豆知识大挑战', 274, 374)],
-    [...[93, 153, 213, 273, 333].map((x, i) => point(x, 120, i + 1)), sticker('做同款', 295, 40)]
-  ];
+  const preset = JSON.parse(document.querySelector('#preset').textContent);
+  const mode = document.querySelector('#mode');
+  const caption = document.querySelector('#caption');
+  const coverFile = document.querySelector('#cover-file');
+  const status = document.querySelector('.status');
+  mode.value = preset.type || 'compare';
+  caption.value = preset.text || '查看详情';
+  let imageURL = preset.image;
+  let coverURL = preset.cover;
+  let centers = {};
+  let layouts = [];
+  const observer = new ResizeObserver(() => layouts.forEach(fit => fit()));
 
   // 以透明按钮表示点击热区，内部单独渲染贴纸或圆点。
-  function addAnchor(picture, spec, index) {
+  function addAnchor(picture, type, index) {
     const el = document.createElement('button');
     el.className = 'anchor';
-    el.dataset.type = spec.showType;
-    const name = spec.text || '圆点 ' + spec.number;
+    el.dataset.type = type;
+    const name = type === 'imageLabel' ? '贴纸' : '圆点';
     el.setAttribute('aria-label', name);
     el.style.setProperty('--delay', index * 90 + 'ms');
-    if (spec.showType === 'imageLabel') {
+    if (type === 'imageLabel') {
       el.append(document.querySelector('#sticker').content.cloneNode(true));
       const card = el.firstElementChild;
-      card.querySelector('.title').textContent = spec.text;
+      card.querySelector('.title').textContent = caption.value || '查看详情';
+      card.querySelector('.cover').src = coverURL || imageURL;
       const end = card.querySelector('.corner').cloneNode(true);
       end.classList.add('end');
       card.append(end);
@@ -159,11 +196,11 @@
     const section = picture.closest('section');
     const output = section.querySelector('output');
     const copy = section.querySelector('.link');
-    const center = { x: spec.x, y: spec.y };
+    const center = centers[type];
     const size = {};
     function select() {
       section.position = { deltaAngle: 0, centerPointRatio: center, sizeRatio: size };
-      output.textContent = (spec.text ? '贴纸' : name) + ' · X ' + center.x.toFixed(3) + '  Y ' + center.y.toFixed(3);
+      output.textContent = name + ' · X ' + center.x.toFixed(3) + '  Y ' + center.y.toFixed(3);
       copy.textContent = '复制位置';
     }
     function place(x, y) {
@@ -200,7 +237,7 @@
       const card = el.querySelector('.sticker');
       const w = card ? card.offsetWidth + 12 : 56;
       const h = card ? 52 : 71;
-      const scale = Math.min(width / 375, height / h);
+      const scale = Math.min(width / 375, width / w, height / h);
       el.firstElementChild.style.scale = scale;
       size.width = Math.min(1, w * scale / width);
       size.height = Math.min(1, h * scale / height);
@@ -211,23 +248,32 @@
     };
   }
 
-  const panels = Array.from(document.querySelectorAll('section'), (section, i) => {
+  function panel(types) {
+    const section = document.querySelector('#panel').content.firstElementChild.cloneNode(true);
+    boards.append(section);
+    const names = { imageLabel: '图片标签', button: '点状按钮标签' };
+    section.querySelector('h2 span').textContent = types.length === 2 ? '同图叠加' : names[types[0]];
+    section.querySelector('code').textContent = types.join(' + ');
     const canvas = section.querySelector('.canvas');
     const picture = section.querySelector('.picture');
     const poster = section.querySelector('.poster');
-    const original = { src: poster.src, alt: poster.alt };
-    let layout = [];
+    const anchors = types.map((type, index) => addAnchor(picture, type, index));
     function fit() {
-      if (!poster.naturalWidth) return;
+      if (!poster.naturalWidth || !canvas.clientWidth || !canvas.clientHeight) return;
       const scale = Math.min(canvas.clientWidth / poster.naturalWidth, canvas.clientHeight / poster.naturalHeight);
       const width = poster.naturalWidth * scale;
       const height = poster.naturalHeight * scale;
       picture.style.width = width + 'px';
       picture.style.height = height + 'px';
-      for (const position of layout) position(width, height);
+      for (const position of anchors) position(width, height);
     }
-    new ResizeObserver(fit).observe(canvas);
+    observer.observe(canvas);
     poster.onload = fit;
+    poster.onerror = () => {
+      status.hidden = false;
+      status.textContent = '主图加载失败，请更换主图。';
+    };
+    poster.src = imageURL;
     const copy = section.querySelector('.link');
     copy.onclick = async () => {
       if (!section.position) return;
@@ -240,51 +286,96 @@
         window.prompt('复制 position 参数', json);
       }
     };
-    return url => {
-      section.position = null;
-      picture.replaceChildren(poster);
-      poster.alt = url ? '自选主图' : original.alt;
-      poster.src = url || original.src;
-      const data = url ? [i ? point(187.5, 250) : sticker('拼豆知识大挑战', 187.5, 250)] : samples[i];
-      layout = data.map((spec, index) => addAnchor(picture, spec, index));
-      fit();
-    };
-  });
+    return fit;
+  }
 
   function replay() {
     boards.classList.remove('play');
     void boards.offsetWidth;
     boards.classList.add('play');
   }
-  let custom;
-  function render(url) {
-    if (custom) URL.revokeObjectURL(custom);
-    custom = url;
-    for (const panel of panels) panel(url);
+  function render() {
+    observer.disconnect();
+    boards.replaceChildren();
+    boards.classList.toggle('single', mode.value !== 'compare');
+    document.querySelector('.empty').hidden = true;
+    document.querySelector('header .tools').hidden = false;
+    document.querySelector('#editor').hidden = false;
+    document.querySelector('#sticker-options').hidden = mode.value === 'button';
+    const panels = { compare: [['imageLabel'], ['button']], both: [['imageLabel', 'button']] };
+    layouts = (panels[mode.value] || [[mode.value]]).map(panel);
     replay();
   }
-  document.querySelector('#choose').onclick = () => file.click();
-  file.onchange = async () => {
-    if (!file.files.length) return;
-    const url = URL.createObjectURL(file.files[0]);
-    file.value = '';
+
+  function reset() {
+    centers = { imageLabel: { x: .5, y: .75 }, button: { x: .5, y: .42 } };
+    render();
+  }
+
+  async function loadImage(file, isCover = false) {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
     const image = new Image();
     image.src = url;
     try {
       await image.decode();
-      render(url);
     } catch {
       URL.revokeObjectURL(url);
-      alert('无法读取这张图片，请换一张重试。');
+      status.hidden = false;
+      status.textContent = '无法打开图片，请换一张 PNG、JPEG、WebP 或 GIF 图片。';
+      return;
     }
+    status.hidden = true;
+    const previous = isCover ? coverURL : imageURL;
+    if (previous?.startsWith('blob:')) URL.revokeObjectURL(previous);
+    if (isCover) {
+      coverURL = url;
+      const cover = boards.querySelector('.cover');
+      if (cover) cover.src = url;
+    } else {
+      imageURL = url;
+      reset();
+    }
+    if (preset.image) {
+      status.textContent = '换图仅在当前页面生效，原 HTML 文件仍含初始图片。';
+      status.hidden = false;
+    }
+  }
+
+  document.querySelector('#start').onclick = document.querySelector('#choose').onclick = () => file.click();
+  document.querySelector('#thumbnail').onclick = () => coverFile.click();
+  for (const input of [file, coverFile]) {
+    input.onchange = () => {
+      loadImage(input.files[0], input === coverFile);
+      input.value = '';
+    };
+  }
+  const main = document.querySelector('main');
+  document.ondragover = event => {
+    event.preventDefault();
+    main.classList.add('dragging');
   };
+  document.ondragleave = event => {
+    if (!event.relatedTarget) main.classList.remove('dragging');
+  };
+  document.ondrop = event => {
+    event.preventDefault();
+    main.classList.remove('dragging');
+    loadImage(event.dataTransfer.files[0]);
+  };
+  document.onpaste = event => {
+    if (event.clipboardData.files.length) loadImage(event.clipboardData.files[0]);
+  };
+  caption.oninput = event => {
+    if (event.isComposing) return;
+    caption.value = Array.from(caption.value).slice(0, 15).join('');
+    boards.querySelector('.title').textContent = caption.value || '查看详情';
+    layouts.forEach(fit => fit());
+  };
+  mode.onchange = render;
   document.querySelector('#replay').onclick = replay;
   zones.onchange = () => boards.classList.toggle('zones', zones.checked);
-  document.querySelector('#reset').onclick = () => {
-    zones.checked = false;
-    boards.classList.remove('zones');
-    render();
-  };
-  render();
+  document.querySelector('#reset').onclick = reset;
+  if (imageURL) reset();
 </script>
 </html>

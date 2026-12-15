@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { buildOpenPostParams, readOpenPostResult } from "../skills/qdmp-skill/assets/open-post.mjs";
 
 const spuId = "1035310528576136310";
@@ -90,4 +95,62 @@ test("openPost success callbacks distinguish submission from dismissal, errors a
   assert.equal(readOpenPostResult({ result: "success", errMsg: "openPost:fail" }), "failed");
   assert.equal(readOpenPostResult({ errMsg: "openPost:ok" }), "unknown");
   assert.equal(readOpenPostResult(undefined), "unknown");
+});
+
+const previewScript = fileURLToPath(new URL("../skills/qdmp-skill/scripts/preview-open-post.mjs", import.meta.url));
+const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+const gif = "R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
+
+function previewFixture(t) {
+  const dir = mkdtempSync(join(tmpdir(), "open-post-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, "主图.png"), Buffer.from(png, "base64"));
+  writeFileSync(join(dir, "cover.gif"), Buffer.from(gif, "base64"));
+  const run = (...args) => spawnSync(process.execPath, [previewScript, ...args], { cwd: dir, encoding: "utf8" });
+  return { dir, run };
+}
+
+function readPreset(path) {
+  const html = readFileSync(path, "utf8");
+  const data = html.match(/<script id="preset" type="application\/json">(.*?)<\/script>/s)[1];
+  assert.ok(!data.includes("<"));
+  return JSON.parse(data);
+}
+
+test("offline preview embeds the original bytes and escapes sticker text without rewriting it", t => {
+  const { dir, run } = previewFixture(t);
+  const text = "样例</script>$&";
+  const result = run("--image", "主图.png", "--cover", "cover.gif", "--text", text, "--out", "preview.html");
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(readPreset(join(dir, "preview.html")), {
+    image: "data:image/png;base64," + png, cover: "data:image/gif;base64," + gif, type: "compare", text,
+  });
+});
+
+test("offline preview preserves explicit layouts without adding a cover or text", t => {
+  const { dir, run } = previewFixture(t);
+  for (const type of ["imageLabel", "button", "both"]) {
+    const output = join(dir, type + ".html");
+    const result = run("--image", "主图.png", "--type", type, "--out", output);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(readPreset(output), { image: "data:image/png;base64," + png, type });
+  }
+});
+
+test("offline preview rejects non-images, invalid options and overwrites", t => {
+  const { dir, run } = previewFixture(t);
+  writeFileSync(join(dir, "fake.png"), "not an image despite the extension");
+  const output = join(dir, "preview.html");
+  for (const args of [
+    ["--image", "fake.png"],
+    ["--image", "主图.png", "--type", "button", "--cover", "cover.gif"],
+    ["--image", "主图.png", "--type", "unknown"],
+    ["--image", "主图.png", "--text", "图".repeat(16)],
+  ]) {
+    assert.equal(run(...args, "--out", output).status, 1);
+    assert.ok(!existsSync(output));
+  }
+  writeFileSync(output, "existing");
+  assert.equal(run("--image", "主图.png", "--out", output).status, 1);
+  assert.equal(readFileSync(output, "utf8"), "existing");
 });
