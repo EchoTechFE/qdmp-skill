@@ -35,7 +35,10 @@ function validateAnchor({ showType, text, link, relatedType, relatedId, image, p
   if (!['imageLabel', 'button'].includes(showType)) throw new Error('showType 只能为 imageLabel 或 button');
   if (typeof text !== 'string' || Array.from(text).length > 15) throw new Error('标签文案最多 15 个字');
   if (typeof link !== 'string' || !link.trim()) throw new Error('请填写标签跳转链接');
-  if (image !== undefined) validateImage(image);
+  if (image !== undefined) {
+    if (showType === 'button') throw new Error('按钮标签（button）不支持配图，请省略 image 字段');
+    validateImage(image);
+  }
   if (relatedType !== undefined || relatedId !== undefined) {
     if (relatedType !== 'SPU' || typeof relatedId !== 'string' || !relatedId.trim()) {
       throw new Error('关联 SPU 时请同时填写 relatedType 和字符串 relatedId');

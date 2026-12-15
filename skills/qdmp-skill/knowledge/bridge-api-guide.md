@@ -273,21 +273,46 @@ if (filePath) {
 
 在对应图片的 `files[].anchor` 数组里配置可点击的标签。每项都要传 `showType`。下表是推荐搭配，`showType` 指定呈现样式，`link` 指定跳转目标。
 
-| 名称 | `showType` | 推荐放置的链接 | 示例 |
-| ---- | ---- | ---- | ---- |
-| **呼吸点标签** | `imageLabel` | SPU 详情链接 | 放在图中的商品旁，点击查看该款详情 |
-| **按钮标签** | `button` | 小程序链接 | 放在图片留白处，点击进入小程序生成同款 |
+| 名称 | `showType` | 标签配图 `image` | 推荐放置的链接 | 示例 |
+| ---- | ---- | ---- | ---- | ---- |
+| **呼吸点标签** | `imageLabel` | 支持，可用商品封面 | SPU 详情链接 | 放在图中的商品旁，点击查看该款详情 |
+| **按钮标签** | `button` | 不支持，必须省略字段 | 小程序链接 | 放在图片留白处，点击进入小程序生成同款 |
 
-**不确定样式时，建议先在同一张图上模拟两种效果。** 在开发预览页用脉冲圆点和文案模拟呼吸点标签，用带底色的文案模拟按钮标签。调整位置，看看能否一眼分清两个入口、是否遮挡商品。再用下例打开千岛 App 原生发布页对照。该页面可以真实发帖，只试样式时看完直接取消。实际外观与点击范围以客户端为准。
+只有 `imageLabel` 支持 `anchor[].image`。生成 `button` 时直接省略 `image`，不要传小程序图标、空字符串、`null` 或空对象。两种标签仍可放在同一张主图上。
 
 每张图最多 6 个标签，每个 `text` 最多 15 个字。关联 SPU 时同时传 `relatedType: 'SPU'` 和非空字符串 `relatedId`，不关联时同时省略。这里的 `'SPU'` 为大写，与帖子底部 `labels[].type` 的 `'spu'` 分开设置。
 
-下例中，`spuDetailUrl` 是业务已验证且与 `spuId` 对应的 SPU 详情链接。`posterUrl` 是主图，`coverUrl` 和 `iconUrl` 是两种标签的配图。`targetAppId` 是按钮标签要打开的小程序 ID，`patternId` 是图案 ID 字符串。
+#### 用自己的图片预览发帖效果
+
+用户想看「这张图发出去什么样」「比较两种标签」「看看会不会挡住商品」时，直接提供可打开的本地预览。开发者还在选样式时可建议试用。只问参数或编写发帖代码时跳过此步骤。
+
+- 已有用户上传的主图或用户指定的项目图片时，用[预览脚本](../scripts/preview-open-post.mjs)把图片、已有的标签文案和可用的缩略图带入单文件 HTML，给出成品链接，避免让用户重复选图。不要把样式参考截图当成发帖主图。
+- 脚本接受本地 PNG、JPEG、WebP 或 GIF。还没有可用的主图时，直接提供[本地选图页](../assets/open-post-preview.html)，让用户选择、拖入或粘贴自己的图片。
+- 预览文件内含原图，写到本地交付目录，不提交到仓库、不上传图片、不调用 `qd.openPost`。只预览时无需创建项目或准备 AppID。
+
+```sh
+node "<Skill 目录>/scripts/preview-open-post.mjs" --image "<本地主图>" --out "<新建的预览文件.html>" --type compare
+```
+
+指定一种样式时用 `--type imageLabel` 或 `--type button`。未指定时用 `compare` 并排展示同一主图，每栏只显示对应样式。明确要求一图双标签时用 `both`。白色贴纸可用 `--text` 指定文案、`--cover` 指定缩略图，缺省时以主图缩略图占位。圆点不接收配图。
+
+| `showType` | 模拟外观（预览宽 375 px，以下尺寸单位为 px） |
+| ---- | ---- |
+| `imageLabel` | **图片标签**。白色贴纸高 40、圆角 8，带轻阴影，左上和右下有浅灰紫折角。依次排布 20 × 20 的圆角缩略图、单行文字（字号 16、行高 24、字重 500）和 12 × 12 的灰紫右箭头。文案变长时贴纸随之变宽。 |
+| `button` | **点状按钮标签**。直径 6 的白色圆心，外圈直径 16、黑色 40% 不透明度，轻微呼吸。图上只画圆点，保留参数中的 `text` 和 `link`，不渲染文字条、缩略图或箭头。 |
+
+按 `showType` 选择外观，链接类型不决定样式。用户描述「白色贴纸」时展示 `imageLabel`，描述「只看圆点」时展示 `button`。称呼不明确时直接并排对比。用户可拖动标签、查看热区、重播动效，点击「复制位置」获取选中标签的 `position`。
+
+将圆点对准 `centerPointRatio`，用 `sizeRatio` 表示可点击区域，避免把圆点拉伸到整个热区。半透明红色热区只用于调试，不画进主图。实际显示与点击范围以客户端为准。仅当用户另有真机验证需求时再进入原生发布页。
+
+#### 同一张图上配置两种标签
+
+下例中，`spuDetailUrl` 是业务已验证且与 `spuId` 对应的 SPU 详情链接。`posterUrl` 是帖子主图，`coverUrl` 只用于呼吸点标签的配图。`targetAppId` 是按钮标签要打开的小程序 ID，`patternId` 是图案 ID 字符串。
 
 **按钮标签和发布后回跳各自携带页面参数。** 按钮标签进入同款制作页，需把完整查询串编码一次放入小程序链接。`bizData` 进入搭配详情页，`query` 直接传页面查询串。两处路径按项目实际路由替换。
 
 ```js
-function openOutfitDraft({ posterUrl, spuId, spuDetailUrl, coverUrl, targetAppId, iconUrl, patternId }, onResult) {
+function openOutfitDraft({ posterUrl, spuId, spuDetailUrl, coverUrl, targetAppId, patternId }, onResult) {
   const query = `patternId=${encodeURIComponent(patternId)}`
   const miniAppUrl = `https://qiandao.com/miniapp?appId=${encodeURIComponent(targetAppId)}`
     + `&path=pages/create/index&query=${encodeURIComponent(query)}`
@@ -318,7 +343,6 @@ function openOutfitDraft({ posterUrl, spuId, spuDetailUrl, coverUrl, targetAppId
           showType: 'button', // 按钮标签
           text: '生成同款',
           link: miniAppUrl,
-          image: { mimeType: 'image', fileType: 'url', value: iconUrl },
           position: {
             deltaAngle: 0,
             centerPointRatio: { x: 0.5, y: 0.85 },

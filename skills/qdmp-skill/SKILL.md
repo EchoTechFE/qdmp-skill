@@ -1,6 +1,6 @@
 ---
 name: qdmp-skill
-description: "千岛小程序开发助手（外部版），用于前后端开发、云服务接口调用与排查、云数据库与数据建模、心愿单、qd.openPost 原生发帖、OSS 图片/视频 POST 上传、手机号授权、WebView 域名配置、数据验收、部署与发布、真机扫码调试和设置体验版。涉及千岛云服务 404、接口不存在、频繁重试或 WAF 封 IP 时也使用。"
+description: "千岛小程序开发助手（外部版），用于前后端开发、云服务接口调用与排查、云数据库与数据建模、心愿单、qd.openPost 原生发帖与图上标签效果预览、OSS 图片/视频 POST 上传、手机号授权、WebView 域名配置、数据验收、部署与发布、真机扫码调试和设置体验版。涉及千岛云服务 404、接口不存在、频繁重试或 WAF 封 IP 时也使用。"
 allowed-tools: [Bash, Read, Write, Edit, Glob, Grep, AskUserQuestion, Skill, Agent,
                 mcp__qdmp-gitlab__qdmp_gitlab_list_versions, mcp__qdmp-gitlab__qdmp_gitlab_get_version,
                 mcp__qdmp-gitlab__qdmp_gitlab_diff, mcp__qdmp-gitlab__qdmp_gitlab_publish,
@@ -18,9 +18,11 @@ allowed-tools: [Bash, Read, Write, Edit, Glob, Grep, AskUserQuestion, Skill, Age
 
 **外部小工具迁移**：当用户请求将小红书小工具迁移为千岛小程序，先确认源码与验收目录，再按[迁移入口](./migration/xhs-h5/README.md)调用 CLI 扫描、生成并本地构建。缺少 AppID 时先迁移代码，真机验收或正式发布阶段再引导创建或输入 AppID。含云存储的项目按当前目标自动准备缺失资源，真机默认开发环境，正式上线使用正式环境。[云存储准备流程](./migration/xhs-h5/cloud-storage.md#先迁移后按目标环境自动准备) 导入分流优先于旧千岛项目结构迁移。
 
+**仅预览发帖效果**。用户只想用自己的图片看千岛发帖标签样式、比较两种标签或调整位置时，直接按[用自己的图片预览发帖效果](./knowledge/bridge-api-guide.md#用自己的图片预览发帖效果)交付本地预览。已有主图就直接带图生成，无图时提供选图页。此路径无需进入项目开发流程、登录或打开原生发布器。
+
 ## 启动先检查 Skill 更新
 
-其他任务先运行 `node <实际 Skill 目录>/scripts/ensure-current.mjs ensure --host <实际宿主> --cwd <实际工作目录> --skill-dir <实际 Skill 目录> --loaded-version 1.1.24`。宿主用 `codex`、`claude-code` 或 `qoder`，目录均用现有的绝对路径。保留本条指令里的版本，它表示当前会话读取的 Skill 版本。只读任务改用 `diagnose`。PATH 找不到 Node 时用实际宿主或版本管理器提供的 Node 可执行文件。检查目标取官方仓库已发布的最高稳定 GitHub Release（`vX.Y.Z`）。
+其他任务先运行 `node <实际 Skill 目录>/scripts/ensure-current.mjs ensure --host <实际宿主> --cwd <实际工作目录> --skill-dir <实际 Skill 目录> --loaded-version 1.1.25`。宿主用 `codex`、`claude-code` 或 `qoder`，目录均用现有的绝对路径。保留本条指令里的版本，它表示当前会话读取的 Skill 版本。只读任务改用 `diagnose`。PATH 找不到 Node 时用实际宿主或版本管理器提供的 Node 可执行文件。检查目标取官方仓库已发布的最高稳定 GitHub Release（`vX.Y.Z`）。
 
 同一宿主只保留一个启用的用户级 QDMP 渠道。优先使用已验证的新版安装，其余情况只更新当前加载的渠道。待当前会话实际加载已发布新版且内容校验通过后，脚本再停用重复入口。停用复验通过后删除本次清理的临时备份。
 
@@ -297,7 +299,8 @@ questions:
 - 横屏与自动旋转：读取 [development-guide.md](./knowledge/development-guide.md) 的「屏幕方向配置（SDK 1.0）」；按作用域修改全局 `app.config.js` 或页面 `index.config.js`，不要把 `pageOrientation` 当成运行时 Bridge API。
 - 截图黑屏或页面隐私模式：读取 [development-guide.md](./knowledge/development-guide.md) 的「截图黑屏（页面隐私模式）」；在目标页面配置 `screenShotForbidden: true`，Android、iOS、Harmony、Web 均支持。该字段是页面配置，不是 `qd.*` 方法，也不需要注册截屏监听。
 - 原生发帖、预填图文或在图上挂链接时，读取 [`qd.openPost` 调用与标签示例](./knowledge/bridge-api-guide.md#qdopenpost--打开帖子发布页)。图片 `files` 和帖子底部关联项 `labels` 分别做 JSON 序列化和 UTF-8 Base64 编码，回跳信息 `bizData` 只做 JSON 序列化。仅收到 `success` 回调时不能断定用户已发帖。
-  - 在 `files[].anchor` 中，推荐用**呼吸点标签**（`imageLabel`）放 SPU 详情链接，用**按钮标签**（`button`）放小程序链接。开发者不确定样式时，建议先在同一张图上模拟两种效果，再用千岛 App 预览。
+  - 在 `files[].anchor` 中，只有**呼吸点标签**（`imageLabel`）支持 `image` 配图，推荐放 SPU 详情链接。**按钮标签**（`button`）必须省略 `image` 字段，推荐放小程序链接。
+  - 用户想看图上标签样式时，用实际发帖图片[模拟预览](./knowledge/bridge-api-guide.md#用自己的图片预览发帖效果)。仅接入 API 或解释参数时无需读取预览模板。
 - 取消想要或删除标记：读取 [bridge-api-guide.md](./knowledge/bridge-api-guide.md) 的「`qd.cancelWish` — 取消一条想要记录」和「`qd.cancelMark` — 删除一条 Mark 记录」；传列表或详情返回的记录 ID，不要误传 SPU ID，也不要改用同名 HTTP 接口。
 - IM 订阅消息：读取 [bridge-api-guide.md](./knowledge/bridge-api-guide.md) 的「IM 消息订阅」，使用业务提供的模板 ID，并处理每个模板的订阅结果。
 - 顶部导航栏返回首页按钮：读取 [bridge-api-guide.md](./knowledge/bridge-api-guide.md) 的「导航栏」，确认页面栈场景后调用 `qd.hideHomeButton`；不要把它当成隐藏普通返回箭头的接口。
