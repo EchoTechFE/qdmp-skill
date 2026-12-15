@@ -18,12 +18,12 @@ const button = {
 const imageLabel = {
   showType: "imageLabel", text: "查看商品🛒", link: "https://example.com/product",
   relatedType: "SPU", relatedId: spuId, position: position(0.75),
-  image: { ...picture, value: "https://example.com/product.jpg" },
 };
 
 test("openPost preserves both anchors, Unicode and long IDs while encoding only files and labels", () => {
   const qd = { getAccountInfoSync: () => ({ miniProgram: { appId: "current" } }) };
-  const files = [{ ...picture, anchor: [button, imageLabel] }];
+  const icon = { ...picture, value: "https://example.com/app-icon.jpg" };
+  const files = [{ ...picture, anchor: [{ ...button, image: icon }, imageLabel] }];
   const labels = [{ id: spuId, type: "spu" }, { id: "1888802", type: "tag" }];
   const bizData = { ShowTitle: "查看详情", path: "pages/view/index", query: "id=" + spuId };
   const fields = { islandId: "300358", title: "我的收藏", content: "第一行\n第二行🎉" };
@@ -31,22 +31,32 @@ test("openPost preserves both anchors, Unicode and long IDs while encoding only 
   const params = buildOpenPostParams(qd, structuredClone(input));
   const decodedFiles = decode(params.files);
   const [decodedButton, decodedLabel] = decodedFiles[0].anchor;
-  assert.ok(!Object.hasOwn(decodedButton, "image"));
-  assert.deepEqual(decodedLabel.image, imageLabel.image);
+  assert.deepEqual(decodedButton.image, icon);
+  assert.ok(!Object.hasOwn(decodedLabel, "image"));
   assert.deepEqual({
     ...params, files: decodedFiles, labels: decode(params.labels), bizData: JSON.parse(params.bizData),
   }, { ...input, appId: "current" });
 });
 
-test("openPost rejects image on button and validates image on imageLabel", () => {
-  const withImage = (anchor, image) => buildOpenPostParams({}, {
-    files: [{ ...picture, anchor: [{ ...anchor, image }] }],
-  });
-  for (const image of [picture, "", null]) {
-    assert.throws(() => withImage(button, image), JSON.stringify(image));
+test("openPost accepts a button with a temporary image or no image and validates supplied images", () => {
+  const build = anchor => buildOpenPostParams({}, { files: [{ ...picture, anchor: [anchor] }] });
+  const local = { mimeType: "image/png", fileType: "file", value: "echoFile://tmp/图标.png" };
+  for (const anchor of [button, { ...button, image: local }]) {
+    assert.deepEqual(decode(build(structuredClone(anchor)).files)[0].anchor[0], anchor);
   }
-  assert.throws(() => withImage(imageLabel, { ...picture, value: "" }));
-  assert.throws(() => withImage(imageLabel, { ...picture, mimeType: "video/mp4" }));
+  for (const image of [
+    null, "", picture.value, { ...picture, value: "" },
+    { ...picture, mimeType: "video/mp4" }, { ...picture, fileType: "unknown" },
+  ]) {
+    assert.throws(() => build({ ...button, image }), JSON.stringify(image));
+  }
+});
+
+test("openPost rejects image on imageLabel even for a valid image", () => {
+  for (const image of [picture, "", null, {}]) {
+    const files = [{ ...picture, anchor: [{ ...imageLabel, image }] }];
+    assert.throws(() => buildOpenPostParams({}, { files }), JSON.stringify(image));
+  }
 });
 
 test("openPost preserves temporary image paths and rejects videos and numeric label IDs", () => {
@@ -122,27 +132,27 @@ function readPreset(path) {
 test("offline preview embeds the original bytes and escapes button text without rewriting it", t => {
   const { dir, run } = previewFixture(t);
   const text = "样例</script>$&";
-  const result = run("--image", "主图.png", "--cover", "cover.gif", "--text", text, "--out", "preview.html");
+  const result = run("--image", "主图.png", "--app-icon", "cover.gif", "--text", text, "--out", "preview.html");
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(readPreset(join(dir, "preview.html")), {
-    image: "data:image/png;base64," + png, cover: "data:image/gif;base64," + gif, type: "compare", text,
+    image: "data:image/png;base64," + png, appIcon: "data:image/gif;base64," + gif, type: "compare", text,
   });
 });
 
-test("offline preview keeps the SPU cover separate from the mini app icon and button text", t => {
+test("offline preview only embeds a button icon and never reuses an old SPU cover", t => {
   const { dir, run } = previewFixture(t);
-  const cover = "data:image/gif;base64," + gif;
   const appIcon = "data:image/webp;base64," + webp;
   const text = "做同款";
   for (const [type, args, expected] of [
     ["button", ["--app-icon", "icon.webp"], { appIcon, text }],
-    ["imageLabel", ["--cover", "cover.gif"], { cover }],
-    ["compare", ["--cover", "cover.gif", "--app-icon", "icon.webp"], { cover, appIcon, text }],
+    ["imageLabel", ["--cover", "cover.gif"], {}],
+    ["compare", ["--cover", "cover.gif", "--app-icon", "icon.webp"], { appIcon, text }],
     ["both", ["--app-icon", "icon.webp"], { appIcon, text }],
   ]) {
     const output = join(dir, type + ".html");
     const result = run("--image", "主图.png", "--type", type, "--text", text, ...args, "--out", output);
     assert.equal(result.status, 0, result.stderr);
+    if (args.includes("--cover")) assert.match(result.stderr, /--cover/);
     assert.deepEqual(readPreset(output), { image: "data:image/png;base64," + png, type, ...expected });
   }
 });
@@ -183,7 +193,6 @@ test("offline preview rejects non-images, invalid options and overwrites", t => 
   for (const args of [
     ["--image", "fake.png"],
     ["--image", "主图.png", "--app-icon", "fake.png"],
-    ["--image", "主图.png", "--type", "button", "--cover", "cover.gif"],
     ["--image", "主图.png", "--type", "imageLabel", "--app-icon", "icon.webp"],
     ["--image", "主图.png", "--type", "unknown"],
     ["--image", "主图.png", "--text", "图".repeat(16)],

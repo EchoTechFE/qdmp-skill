@@ -275,10 +275,10 @@ if (filePath) {
 
 | 名称 | `showType` | 标签配图 `image` | 跳转目标 `link` | 示例 |
 | ---- | ---- | ---- | ---- | ---- |
-| **呼吸点标签** | `imageLabel` | 支持，可用商品封面 | SPU 详情链接 | 商品上的白色呼吸点，点击查看对应 SPU |
-| **按钮标签** | `button` | 不支持，必须省略字段 | 小程序链接 | 带小程序图标和「做同款」文案的白色按钮 |
+| **呼吸点标签** | `imageLabel` | 不支持，省略此字段 | SPU 详情链接 | 商品上的白色呼吸点，点击查看对应 SPU |
+| **按钮标签** | `button` | 可选，用于设置按钮图标 | 小程序链接 | 带小程序图标和「做同款」文案的白色按钮 |
 
-只有 `imageLabel` 支持 `anchor[].image`。商品封面不替代图上的呼吸点。小程序按钮外观包含图标，但调用 `qd.openPost` 时必须省略 `button` 的 `image` 字段，不传图标、空字符串、`null` 或空对象。
+只有 `button` 支持 `files[].anchor[].image`。图标使用图片描述对象 `{ mimeType, fileType, value }`，网络图片用 `fileType: 'url'`，本地临时图片用 `fileType: 'file'`。未设置图标时省略 `image`。不要用 `icon` 字段代替 `image`。呼吸点标签即使关联了 SPU 也不传商品封面。帖子主图仍放在外层 `files[]` 中。
 
 每张图最多 6 个标签，每个 `text` 最多 15 个字。关联 SPU 时同时传 `relatedType: 'SPU'` 和非空字符串 `relatedId`，不关联时同时省略。这里的 `'SPU'` 为大写，与帖子底部 `labels[].type` 的 `'spu'` 分开设置。
 
@@ -296,8 +296,8 @@ node "<Skill 目录>/scripts/preview-open-post.mjs" --image "<本地主图>" --o
 
 用户要看商品或 SPU 热区时用 `--type imageLabel`，要看「做同款」等小程序入口时用 `--type button`。未指定时用 `compare`，左侧展示 SPU 呼吸点，右侧展示小程序按钮。明确要求一图双标签时用 `both`。
 
-- `--cover` 是 SPU 商品封面。预览时仅在图外的 SPU 详情提示旁显示，不出现在小程序按钮上。
-- `--text` 指定按钮文案，优先使用业务文案或小程序名称，最多 15 个字。可用 `--app-icon` 指定本地小程序图标，未提供时显示占位图标。该选项仅影响预览，不能写入发帖参数。
+- `--image` 指定帖子主图。呼吸点标签不需要额外图片，不传 `--cover` 或 `--app-icon`。
+- `--text` 指定按钮文案，最多 15 个字。`--app-icon` 指定本地按钮图标，对应实际发帖时按钮标签的 `image`。不提供图标时预览显示占位图标。发帖时使用真实图片描述对象，不传预览文件里的 Base64 数据。
 
 | `showType` | 模拟外观（预览宽 375 px，以下尺寸单位为 px） |
 | ---- | ---- |
@@ -310,12 +310,12 @@ node "<Skill 目录>/scripts/preview-open-post.mjs" --image "<本地主图>" --o
 
 #### 同一张图上配置两种标签
 
-下例中，`spuDetailUrl` 是业务已验证且与 `spuId` 对应的 SPU 详情链接。`posterUrl` 是帖子主图，`coverUrl` 只用于呼吸点标签的配图。`targetAppId` 是按钮标签要打开的小程序 ID，`patternId` 是图案 ID 字符串。
+下例中，`spuDetailUrl` 是业务已验证且与 `spuId` 对应的 SPU 详情链接。`posterUrl` 是帖子主图，`appIconUrl` 是可选的小程序按钮图标地址。`targetAppId` 是按钮标签要打开的小程序 ID，`patternId` 是图案 ID 字符串。
 
 **按钮标签和发布后回跳各自携带页面参数。** 按钮标签进入同款制作页，需把完整查询串编码一次放入小程序链接。`bizData` 进入搭配详情页，`query` 直接传页面查询串。两处路径按项目实际路由替换。
 
 ```js
-function openOutfitDraft({ posterUrl, spuId, spuDetailUrl, coverUrl, targetAppId, patternId }, onResult) {
+function openOutfitDraft({ posterUrl, spuId, spuDetailUrl, appIconUrl, targetAppId, patternId }, onResult) {
   const query = `patternId=${encodeURIComponent(patternId)}`
   const miniAppUrl = `https://qiandao.com/miniapp?appId=${encodeURIComponent(targetAppId)}`
     + `&path=pages/create/index&query=${encodeURIComponent(query)}`
@@ -335,7 +335,6 @@ function openOutfitDraft({ posterUrl, spuId, spuDetailUrl, coverUrl, targetAppId
           link: spuDetailUrl,
           relatedType: 'SPU',
           relatedId: spuId,
-          image: { mimeType: 'image', fileType: 'url', value: coverUrl },
           position: {
             deltaAngle: 0,
             centerPointRatio: { x: 0.35, y: 0.4 },
@@ -346,6 +345,7 @@ function openOutfitDraft({ posterUrl, spuId, spuDetailUrl, coverUrl, targetAppId
           showType: 'button', // 按钮标签
           text: '生成同款',
           link: miniAppUrl,
+          ...(appIconUrl ? { image: { mimeType: 'image', fileType: 'url', value: appIconUrl } } : {}),
           position: {
             deltaAngle: 0,
             centerPointRatio: { x: 0.5, y: 0.85 },

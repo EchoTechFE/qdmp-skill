@@ -24,7 +24,8 @@ function currentAppId(qd) {
   }
 }
 
-function validateImage({ mimeType, fileType, value }) {
+function validateImage(image) {
+  const { mimeType, fileType, value } = image ?? {};
   if (!/^image(?:\/.+)?$/.test(mimeType) || !['url', 'file'].includes(fileType)
     || typeof value !== 'string' || !value.trim()) {
     throw new Error('请提供网络图片或本地临时图片');
@@ -36,7 +37,7 @@ function validateAnchor({ showType, text, link, relatedType, relatedId, image, p
   if (typeof text !== 'string' || Array.from(text).length > 15) throw new Error('标签文案最多 15 个字');
   if (typeof link !== 'string' || !link.trim()) throw new Error('请填写标签跳转链接');
   if (image !== undefined) {
-    if (showType === 'button') throw new Error('按钮标签（button）不支持配图，请省略 image 字段');
+    if (showType === 'imageLabel') throw new Error('呼吸点标签（imageLabel）不支持配图，请省略 image 字段');
     validateImage(image);
   }
   if (relatedType !== undefined || relatedId !== undefined) {
