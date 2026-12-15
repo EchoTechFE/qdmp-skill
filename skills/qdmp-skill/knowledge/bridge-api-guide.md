@@ -271,16 +271,20 @@ if (filePath) {
 
 #### 呼吸点标签和按钮标签
 
-在对应图片的 `files[].anchor` 数组里配置可点击的标签。每项都要传 `showType`。用 `imageLabel` 标记商品位置，用 `button` 提供小程序入口。
+在对应图片的 `files[].anchor` 数组里配置标签。每项都要传 `showType`。用 `imageLabel` 标记商品位置，用 `button` 提供小程序入口。
 
 | 名称 | `showType` | 标签配图 `image` | 跳转目标 `link` | 示例 |
 | ---- | ---- | ---- | ---- | ---- |
-| **呼吸点标签** | `imageLabel` | 不支持，省略此字段 | SPU 详情链接 | 商品上的白色呼吸点，点击查看对应 SPU |
-| **按钮标签** | `button` | 可选，用于设置按钮图标 | 小程序链接 | 带小程序图标和「做同款」文案的白色按钮 |
+| **呼吸点标签** | `imageLabel` | 不支持，省略此字段 | 可选，仅关联 SPU 时省略 | 商品上的白色呼吸点 |
+| **按钮标签** | `button` | 可选，用于设置按钮图标 | 必填千岛小程序链接 | 带小程序图标和「做同款」文案的白色按钮 |
+
+**商品关联和小程序跳转分开配置。** 关联 SPU 时同时传 `relatedType: 'SPU'` 和正整数字符串 `relatedId`，不关联时同时省略。这里的 `'SPU'` 为大写，与帖子底部 `labels[].type` 的 `'spu'` 分开设置。省略 `link` 时，服务端不会自动生成商品详情链接，呼吸点的点击行为需在目标客户端验证。
+
+两种标签的非空 `link` 都必须是合法的千岛小程序链接，生产环境使用 `https://qiandao.com/miniapp?appId=...`。即使已关联 SPU，传入 `https://qiandao.com/spu?id=...` 也会导致整帖被拒。遇到 `41001 daoLink 不合法` 时，逐项检查 `files[].anchor[].link`。如果项目复制过要求所有标签必填链接的旧版校验器，请同步更新 [open-post.mjs](../assets/open-post.mjs)。
 
 只有 `button` 支持 `files[].anchor[].image`。图标使用图片描述对象 `{ mimeType, fileType, value }`，网络图片用 `fileType: 'url'`，本地临时图片用 `fileType: 'file'`。未设置图标时省略 `image`。不要用 `icon` 字段代替 `image`。呼吸点标签即使关联了 SPU 也不传商品封面。帖子主图仍放在外层 `files[]` 中。
 
-每张图最多 6 个标签，每个 `text` 最多 15 个字。关联 SPU 时同时传 `relatedType: 'SPU'` 和非空字符串 `relatedId`，不关联时同时省略。这里的 `'SPU'` 为大写，与帖子底部 `labels[].type` 的 `'spu'` 分开设置。
+每张图最多 6 个标签，每个 `text` 最多 15 个字。
 
 #### 用自己的图片预览发帖效果
 
@@ -310,19 +314,19 @@ node "<Skill 目录>/scripts/preview-open-post.mjs" --image "<本地主图>" --o
 
 #### 同一张图上配置两种标签
 
-下例中，`spuDetailUrl` 是业务已验证且与 `spuId` 对应的 SPU 详情链接。`posterUrl` 是帖子主图，`appIconUrl` 是可选的小程序按钮图标地址。`targetAppId` 是按钮标签要打开的小程序 ID，`patternId` 是图案 ID 字符串。
+下例中，呼吸点通过 `spuId` 关联商品，省略 `link` 和 `image`。`posterUrl` 是帖子主图，`appIconUrl` 是可选的小程序按钮图标地址。`targetAppId` 是按钮标签要打开的小程序 ID，`patternId` 是图案 ID 字符串。
 
 **按钮标签和发布后回跳各自携带页面参数。** 按钮标签进入同款制作页，需把完整查询串编码一次放入小程序链接。`bizData` 进入搭配详情页，`query` 直接传页面查询串。两处路径按项目实际路由替换。
 
 ```js
-function openOutfitDraft({ posterUrl, spuId, spuDetailUrl, appIconUrl, targetAppId, patternId }, onResult) {
+function openOutfitDraft({ posterUrl, spuId, appIconUrl, targetAppId, patternId }, onResult) {
   const query = `patternId=${encodeURIComponent(patternId)}`
   const miniAppUrl = `https://qiandao.com/miniapp?appId=${encodeURIComponent(targetAppId)}`
     + `&path=pages/create/index&query=${encodeURIComponent(query)}`
 
   openPublisher({
     title: '我的搭配',
-    content: '点图中的商品查看详情，也可以生成自己的搭配。',
+    content: '图中标出了搭配单品，点击「生成同款」制作自己的搭配。',
     labels: [{ id: spuId, type: 'spu' }],
     files: [{
       mimeType: 'image/jpeg',
@@ -331,8 +335,7 @@ function openOutfitDraft({ posterUrl, spuId, spuDetailUrl, appIconUrl, targetApp
       anchor: [
         {
           showType: 'imageLabel', // 呼吸点标签
-          text: '查看商品',
-          link: spuDetailUrl,
+          text: '搭配单品',
           relatedType: 'SPU',
           relatedId: spuId,
           position: {
@@ -378,7 +381,7 @@ function openOutfitDraft({ posterUrl, spuId, spuDetailUrl, appIconUrl, targetApp
 
 页面发起调用时防止重复点击。旧容器返回时可能没有回调，可在 `useDidHide` 记录本次离开，在 `useDidShow` 确认返回后释放加载状态。返回页面本身不能证明提交成功。
 
-在目标 iOS 和 Android 客户端做[真机调试](./development-guide.md#真机调试)。旧版可能忽略 `anchor`，需要核对两种标签在发布页和大图中的位置，删图后标签应随图移除，新加普通图不继承标签。核对取消和失败不会误报成功。验证发布后的跳转时，用获准发布的测试帖分别检查 SPU 详情、小程序入口和 `bizData` 回跳。
+在目标 iOS 和 Android 客户端做[真机调试](./development-guide.md#真机调试)。旧版可能忽略 `anchor`，需要核对两种标签在发布页和大图中的位置，删图后标签应随图移除，新加普通图不继承标签。核对取消和失败不会误报成功。用获准发布的测试帖分别检查商品关联、呼吸点的点击行为、按钮的小程序入口和 `bizData` 回跳。
 
 ### `qd.cancelWish` — 取消一条想要记录
 

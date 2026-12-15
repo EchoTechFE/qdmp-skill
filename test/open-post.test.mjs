@@ -16,7 +16,7 @@ const button = {
   position: position(0.25),
 };
 const imageLabel = {
-  showType: "imageLabel", text: "查看商品🛒", link: "https://example.com/product",
+  showType: "imageLabel", text: "查看商品🛒",
   relatedType: "SPU", relatedId: spuId, position: position(0.75),
 };
 
@@ -36,6 +36,64 @@ test("openPost preserves both anchors, Unicode and long IDs while encoding only 
   assert.deepEqual({
     ...params, files: decodedFiles, labels: decode(params.labels), bizData: JSON.parse(params.bizData),
   }, { ...input, appId: "current" });
+});
+
+test("openPost preserves a river draft with a linkless SPU dot and rejects a product URL on that dot", () => {
+  const dot = { ...imageLabel, text: "21140 鸡舍" };
+  const detail = {
+    ...button, text: "查看河湾木屋",
+    link: "https://qiandao.com/miniapp?appId=demo&path=pages/detail/index&query=id%3Driver",
+  };
+  const files = [{ mimeType: "image/jpeg", fileType: "file", value: "echoFile://tmp/river.jpg", anchor: [dot, detail] }];
+  const labels = [{ id: spuId, type: "spu" }];
+  const bizData = { ShowTitle: "查看河湾木屋", path: "pages/detail/index", query: "id=river" };
+  const draft = { files, labels, bizData };
+  const params = buildOpenPostParams({}, structuredClone(draft));
+  assert.deepEqual(decode(params.files), files);
+  assert.deepEqual(decode(params.labels), labels);
+  assert.deepEqual(JSON.parse(params.bizData), bizData);
+
+  const invalid = structuredClone(draft);
+  invalid.files[0].anchor[0].link = "https://qiandao.com/spu?id=" + spuId;
+  assert.throws(() => buildOpenPostParams({}, invalid), /imageLabel.*link/);
+});
+
+test("openPost requires a button link even when the button has an SPU association", () => {
+  for (const link of [undefined, "", "  "]) {
+    for (const anchor of [button, { ...button, relatedType: "SPU", relatedId: spuId }]) {
+      const files = [{ ...picture, anchor: [{ ...anchor, link }] }];
+      assert.throws(() => buildOpenPostParams({}, { files }));
+    }
+  }
+});
+
+test("openPost validates miniapp links for both buttons and SPU dots", () => {
+  for (const anchor of [button, imageLabel]) {
+    const build = link => buildOpenPostParams({}, { files: [{ ...picture, anchor: [{ ...anchor, link }] }] });
+    for (const link of [
+      button.link,
+      "https://dev-qiandao.com/miniapp?appId=other-app&path=pages/item/index",
+      "https://qiandao.com/miniapp?path=pages%2Fdetail&appId=other-app&query=id%3Driver%26from%3Dpost",
+    ]) {
+      assert.equal(decode(build(link).files)[0].anchor[0].link, link);
+    }
+    for (const link of [
+      null, 123,
+      "https://qiandao.com/spu?id=" + spuId,
+      "http://qiandao.com/miniapp?appId=demo",
+      "https://qiandao.com.example.com/miniapp?appId=demo",
+      "https://qiandao.com/miniapp/extra?appId=demo",
+      "https://qiandao.com/miniapp?path=pages/detail/index",
+      "https://qiandao.com/miniapp?appId=",
+      "https://qiandao.com/miniapp?appId=other.app",
+      button.link + "&appId=other",
+      button.link + "&path=../detail",
+      button.link + "&query=%ZZ",
+      button.link + "#detail",
+    ]) {
+      assert.throws(() => build(link), anchor.showType + " " + link);
+    }
+  }
 });
 
 test("openPost accepts a button with a temporary image or no image and validates supplied images", () => {
@@ -90,6 +148,7 @@ test("openPost enforces per-image limits, paired SPU fields and anchor bounds", 
   for (const changes of [
     { showType: "invalid" }, { text: "字".repeat(16) },
     { relatedType: "SPU" }, { relatedId: spuId }, { relatedType: "tag", relatedId: spuId },
+    { relatedType: "SPU", relatedId: "0" }, { relatedType: "SPU", relatedId: "abc" },
     { position: position(0.9) },
   ]) {
     assert.throws(() => build([{ ...button, ...changes }]), JSON.stringify(changes));

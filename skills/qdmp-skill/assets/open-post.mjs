@@ -32,17 +32,44 @@ function validateImage(image) {
   }
 }
 
-function validateAnchor({ showType, text, link, relatedType, relatedId, image, position }) {
+// 小程序宿主不一定提供 URL / URLSearchParams。只校验入口格式，不改写原链接或二次编码 query。
+function isMiniAppLink(link) {
+  const match = /^https:\/\/(?:dev-)?qiandao\.com(\/[^?]*)\?(.+)$/i.exec(link);
+  if (!match || match[1] !== '/miniapp' || /[\\@\s#]/.test(link) || match[2].includes('//')) return false;
+
+  const params = new Map();
+  try {
+    for (const pair of match[2].split('&')) {
+      if (!pair) continue;
+      const split = pair.indexOf('=');
+      const key = decodeURIComponent(split < 0 ? pair : pair.slice(0, split));
+      if (params.has(key)) return false;
+      params.set(key, split < 0 ? '' : decodeURIComponent(pair.slice(split + 1)));
+    }
+  } catch {
+    return false;
+  }
+  if (!/^[A-Za-z0-9_-]+$/.test(params.get('appId') || '')) return false;
+  return !params.has('path') || /^\/?[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/.test(params.get('path'));
+}
+
+function validateAnchor({ showType, text, link = '', relatedType, relatedId, image, position }) {
   if (!['imageLabel', 'button'].includes(showType)) throw new Error('showType 只能为 imageLabel 或 button');
   if (typeof text !== 'string' || Array.from(text).length > 15) throw new Error('标签文案最多 15 个字');
-  if (typeof link !== 'string' || !link.trim()) throw new Error('请填写标签跳转链接');
+  if (typeof link !== 'string') throw new Error('标签 link 必须是字符串');
+  const target = link.trim();
+  if (showType === 'button' && !target) throw new Error('按钮标签（button）必须填写小程序链接');
+  if (target && !isMiniAppLink(target)) {
+    const hint = showType === 'imageLabel' ? '。仅关联商品时请省略 link，保留 relatedType 和 relatedId' : '';
+    throw new Error(showType + ' 的 link 必须是千岛小程序链接（/miniapp?appId=...）' + hint);
+  }
   if (image !== undefined) {
     if (showType === 'imageLabel') throw new Error('呼吸点标签（imageLabel）不支持配图，请省略 image 字段');
     validateImage(image);
   }
   if (relatedType !== undefined || relatedId !== undefined) {
-    if (relatedType !== 'SPU' || typeof relatedId !== 'string' || !relatedId.trim()) {
-      throw new Error('关联 SPU 时请同时填写 relatedType 和字符串 relatedId');
+    if (relatedType !== 'SPU' || typeof relatedId !== 'string' || !/^[1-9]\d*$/.test(relatedId)) {
+      throw new Error('关联商品时请填写 relatedType 为 SPU，relatedId 为正整数字符串');
     }
   }
   if (position === undefined) return;
