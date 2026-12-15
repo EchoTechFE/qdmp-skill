@@ -33,7 +33,9 @@ skills/
 
 ### 已安装旧版的升级与诊断
 
-当前版本 1.1.27 涵盖三个宿主的插件包和四个 Skill。可以用自己的图片[本地预览千岛发帖效果](skills/qdmp-skill/knowledge/bridge-api-guide.md#用自己的图片预览发帖效果)，对比关联 SPU 的呼吸点标签和跳转小程序的按钮标签。
+当前版本 1.1.28 涵盖三个宿主的插件包和四个 Skill。可以用自己的图片[本地预览千岛发帖效果](skills/qdmp-skill/knowledge/bridge-api-guide.md#用自己的图片预览发帖效果)，对比关联 SPU 的呼吸点标签和跳转小程序的按钮标签。
+
+已接入 `qd.openPost` 的项目请同步更新 [open-post.mjs](skills/qdmp-skill/assets/open-post.mjs)。仅关联 SPU 的呼吸点保留 `relatedType` 和 `relatedId`，移除指向 `/spu` 的 `link`，避免 `41001 daoLink 不合法`。按钮仍须填写千岛小程序链接。参见[双标签示例](skills/qdmp-skill/knowledge/bridge-api-guide.md#同一张图上配置两种标签)。
 
 新项目绑定 AppID 时同步核对根配置、前端公开配置与 `frontend/project.config.json.appid`。
 
