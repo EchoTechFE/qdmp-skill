@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>图上标签预览 · qd.openPost</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #f6f6fa; color: #201e2d; font: 14px/1.5 -apple-system, "PingFang SC", sans-serif }
+  main { width: min(854px, 100% - 32px); margin: clamp(20px, 5vh, 56px) auto }
+  header, .tools, .row, h1, h2, .action, label { display: flex; align-items: center; gap: 8px }
+  header, .row { justify-content: space-between }
+  header { margin-bottom: 22px; flex-wrap: wrap; gap: 16px }
+  h1, h2 { margin: 0; font-weight: 600 }
+  h1 { font-size: 22px; letter-spacing: -.5px }
+  h2 { font-size: 16px }
+  code, output { white-space: pre; font: 12px/1.4 ui-monospace, Menlo, monospace; color: #69647e; letter-spacing: 0 }
+  h2 code { background: #f3f2f8; border-radius: 5px; padding: 3px 6px }
+  .tools { flex-wrap: wrap }
+  button { border: 0; color: inherit; font: inherit; cursor: pointer; background: transparent; padding: 0 }
+  .action, label { font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap }
+  .row:not(.hint) { flex-wrap: wrap }
+  .action { border: 1px solid #e2e1eb; border-radius: 9px; padding: 8px 12px; background: white }
+  .action:hover { border-color: #a69bff }
+  .primary { background: #6549ed; color: white; border-color: transparent }
+  .primary:hover { background: #543bd4 }
+  .link { color: #6046d9; font-size: 13px; padding: 5px 0 }
+  .link:hover { text-decoration: underline }
+  :focus-visible { outline: 2px solid #7355ff; outline-offset: 3px }
+  label { margin-right: 8px }
+  input[type=checkbox] { appearance: none; width: 30px; height: 18px; border-radius: 16px; background: #c5c3ce; margin: 0; cursor: pointer }
+  input:checked { background: #6549ed }
+  input[type=checkbox]::before { content: ""; display: block; border-radius: 50%; background: white; width: 14px; height: 14px; margin: 2px }
+  input:checked::before { transform: translateX(12px) }
+  .boards { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px }
+  section { background: white; padding: 16px 20px 12px; border: 1px solid #e6e5ec; border-radius: 18px; box-shadow: 0 4px 16px #21203f06 }
+  .canvas { height: auto; grid-template: minmax(0, 1fr) / minmax(0, 1fr); aspect-ratio: 3/4; display: grid; place-items: center; border-radius: 9px; overflow: hidden; margin: 14px 0 9px; background: #f2f1f6 }
+  .picture { position: relative; isolation: isolate; overflow: hidden; user-select: none; -webkit-user-select: none }
+  .poster { display: block; width: 100%; height: 100%; pointer-events: none }
+  .hint { color: #777489; margin-top: 16px; font-size: 13px; flex-wrap: wrap }
+  .hint button { margin-left: auto }
+  .anchor { position: absolute; display: grid; grid-template: 100% / 100%; place-items: center; transform: translate(-50%,-50%); touch-action: none; cursor: grab; -webkit-tap-highlight-color: transparent }
+  .anchor:active { cursor: grabbing; z-index: 2 }
+  .anchor > * { pointer-events: none }
+  .zones .anchor::after { content: ""; position: absolute; inset: 0; background: rgb(217 74 78 / 20%) }
+  .sticker {
+    position: relative; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px;
+    height: 40px; width: max-content; background: white; box-shadow: 0 1px 10px rgb(0 0 0 / 8%);
+    border-radius: 8px; color: #000; font: 500 16px/24px "PingFang SC", sans-serif; white-space: nowrap;
+  }
+  .cover { width: 20px; height: 20px; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1px #0000000c }
+  .arrow { margin-left: -4px; color: #918b9f }
+  .corner { position: absolute; top: -2px; left: -2px }
+  .corner.end { top: auto; left: auto; bottom: -2px; right: -2px; transform: rotate(180deg) }
+  .dot { display: grid; place-items: center; width: 16px; height: 16px }
+  .dot::before, .dot::after { content: ""; grid-area: 1/1; border-radius: 50% }
+  .dot::before { width: 16px; height: 16px; background: rgb(0 0 0 / 40%) }
+  .dot::after { width: 6px; height: 6px; background: white; z-index: 1 }
+  @media (prefers-reduced-motion: no-preference) {
+    .dot::before { animation: breathe 1.8s ease-in-out infinite alternate }
+    .play .anchor > span { animation: enter .32s ease-out var(--delay) both }
+  }
+  @keyframes breathe { from { transform: scale(.94) } to { transform: scale(1.1) } }
+  @keyframes enter { from { opacity: 0; transform: scale(.72) } to { opacity: 1; transform: scale(1) } }
+  @media (max-width: 730px) {
+    main { max-width: 417px }
+    .boards { grid-template-columns: 1fr }
+    section { padding: 14px }
+    .tools { gap: 6px }
+    .action { padding: 7px 9px }
+  }
+</style>
+<main>
+  <header>
+    <h1>图上标签预览 <code>qd.openPost</code></h1>
+    <div class="tools">
+      <label><input type="checkbox" id="zones">显示热区</label>
+      <button type="button" class="action" id="replay">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2v4h4M2.4 6a6 6 0 1 1 .3 5"/></svg>
+        重播动效
+      </button>
+      <button type="button" class="action primary" id="choose">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><rect x="1.5" y="2" width="13" height="12" rx="2"/><path d="m2 12 3-3 2 2 4-5 3 4"/><circle cx="5" cy="6" r="1"/></svg>
+        更换主图
+      </button>
+      <input hidden type="file" accept="image/*" id="file">
+    </div>
+  </header>
+  <div class="boards">
+    <section>
+      <h2>图片标签 <code>imageLabel</code></h2>
+      <div class="canvas"><div class="picture"><img class="poster" src="open-post-quiz.svg" alt="拼豆知识大挑战成绩单"></div></div>
+      <div class="row"><output></output><button class="link">复制位置</button></div>
+    </section>
+    <section>
+      <h2>点状按钮标签 <code>button</code></h2>
+      <div class="canvas"><div class="picture"><img class="poster" src="open-post-rank.svg" alt="剧本排名图"></div></div>
+      <div class="row"><output></output><button class="link">复制位置</button></div>
+    </section>
+  </div>
+  <div class="row hint">
+    <span>拖动标签调整位置，方向键微调。更换主图可在同一张图上对比两种样式。</span>
+    <button class="link" id="reset">恢复示例</button>
+  </div>
+</main>
+
+<!-- 贴纸、点位、热区分层。示例图标可替换为 imageLabel.image 对应的本地缩略图。 -->
+<template id="sticker">
+  <span class="sticker">
+    <svg class="corner" width="13" height="16" viewBox="0 0 13 16">
+      <path d="M2 13.5V8Q2 2 8 2h2.5v4.7H8Q6.5 6.7 6.5 8v5.5Z" fill="#ebeaf3" stroke="white" stroke-linejoin="round" stroke-width="4" paint-order="stroke"/>
+    </svg>
+    <svg class="cover" viewBox="0 0 20 20" aria-hidden="true">
+      <rect width="20" height="20" fill="#aa916a"/>
+      <path fill="#513631" d="M1 20Q0 5 10 6t9 14"/>
+      <circle cx="10" cy="12" r="6.6" fill="#ffdab4"/>
+      <path d="M3 8 5 2h10l2 6 2 2H1Z" fill="#be9b69"/><path d="M2 9h16" stroke="#806042" stroke-width="2"/>
+      <circle cx="10" cy="5" r="2" fill="#78c3d8" stroke="#fff0b9"/>
+      <path d="M7 11v2m6-2v2" stroke="#382729" stroke-width="1.5"/><path d="M9 15h2" stroke="#bf6a59"/>
+      <path d="M3 20q7-5 14 0" fill="#fff"/>
+    </svg>
+    <span class="title"></span>
+    <svg class="arrow" width="12" height="12" viewBox="0 0 12 12"><path d="m4 2 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </span>
+</template>
+<script>
+  const boards = document.querySelector('.boards');
+  const file = document.querySelector('#file');
+  const zones = document.querySelector('#zones');
+  const clamp = (n, extent) => Math.max(extent / 2, Math.min(1 - extent / 2, n));
+  const sticker = (text, x, y) => ({ showType: 'imageLabel', text, x: x / 375, y: y / 500 });
+  const point = (x, y, number = 1) => ({ showType: 'button', number, x: x / 375, y: y / 500 });
+  const samples = [
+    [sticker('拼豆知识大挑战', 274, 374)],
+    [...[93, 153, 213, 273, 333].map((x, i) => point(x, 120, i + 1)), sticker('做同款', 295, 40)]
+  ];
+
+  // 以透明按钮表示点击热区，内部单独渲染贴纸或圆点。
+  function addAnchor(picture, spec, index) {
+    const el = document.createElement('button');
+    el.className = 'anchor';
+    el.dataset.type = spec.showType;
+    const name = spec.text || '圆点 ' + spec.number;
+    el.setAttribute('aria-label', name);
+    el.style.setProperty('--delay', index * 90 + 'ms');
+    if (spec.showType === 'imageLabel') {
+      el.append(document.querySelector('#sticker').content.cloneNode(true));
+      const card = el.firstElementChild;
+      card.querySelector('.title').textContent = spec.text;
+      const end = card.querySelector('.corner').cloneNode(true);
+      end.classList.add('end');
+      card.append(end);
+    } else {
+      const dot = document.createElement('span');
+      dot.className = 'dot';
+      el.append(dot);
+    }
+    picture.append(el);
+
+    const section = picture.closest('section');
+    const output = section.querySelector('output');
+    const copy = section.querySelector('.link');
+    const center = { x: spec.x, y: spec.y };
+    const size = {};
+    function select() {
+      section.position = { deltaAngle: 0, centerPointRatio: center, sizeRatio: size };
+      output.textContent = (spec.text ? '贴纸' : name) + ' · X ' + center.x.toFixed(3) + '  Y ' + center.y.toFixed(3);
+      copy.textContent = '复制位置';
+    }
+    function place(x, y) {
+      center.x = clamp(x, size.width);
+      center.y = clamp(y, size.height);
+      el.style.left = center.x * 100 + '%';
+      el.style.top = center.y * 100 + '%';
+      if (section.position?.centerPointRatio === center) select();
+    }
+    let drag;
+    el.onfocus = select;
+    el.onpointerdown = event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      select();
+      el.setPointerCapture(event.pointerId);
+      drag = { x: event.clientX, y: event.clientY, start: { ...center } };
+    };
+    el.onpointermove = event => {
+      if (!drag || !el.hasPointerCapture(event.pointerId)) return;
+      const bounds = picture.getBoundingClientRect();
+      place(drag.start.x + (event.clientX - drag.x) / bounds.width,
+            drag.start.y + (event.clientY - drag.y) / bounds.height);
+    };
+    el.onlostpointercapture = () => { drag = null; };
+    el.onkeydown = event => {
+      const direction = { ArrowLeft: [-1,0], ArrowRight: [1,0], ArrowUp: [0,-1], ArrowDown: [0,1] }[event.key];
+      if (!direction) return;
+      event.preventDefault();
+      const step = event.shiftKey ? 10 : 1;
+      place(center.x + step * direction[0] / picture.clientWidth, center.y + step * direction[1] / picture.clientHeight);
+    };
+    return (width, height) => {
+      // 375 宽基准。按主图实际显示区域缩放，不把留白计入位置。
+      const card = el.querySelector('.sticker');
+      const w = card ? card.offsetWidth + 12 : 56;
+      const h = card ? 52 : 71;
+      const scale = Math.min(width / 375, height / h);
+      el.firstElementChild.style.scale = scale;
+      size.width = Math.min(1, w * scale / width);
+      size.height = Math.min(1, h * scale / height);
+      el.style.width = size.width * 100 + '%';
+      el.style.height = size.height * 100 + '%';
+      place(center.x, center.y);
+      if (index === 0 && !section.position) select();
+    };
+  }
+
+  const panels = Array.from(document.querySelectorAll('section'), (section, i) => {
+    const canvas = section.querySelector('.canvas');
+    const picture = section.querySelector('.picture');
+    const poster = section.querySelector('.poster');
+    const original = { src: poster.src, alt: poster.alt };
+    let layout = [];
+    function fit() {
+      if (!poster.naturalWidth) return;
+      const scale = Math.min(canvas.clientWidth / poster.naturalWidth, canvas.clientHeight / poster.naturalHeight);
+      const width = poster.naturalWidth * scale;
+      const height = poster.naturalHeight * scale;
+      picture.style.width = width + 'px';
+      picture.style.height = height + 'px';
+      for (const position of layout) position(width, height);
+    }
+    new ResizeObserver(fit).observe(canvas);
+    poster.onload = fit;
+    const copy = section.querySelector('.link');
+    copy.onclick = async () => {
+      if (!section.position) return;
+      // 分别四舍五入位置和宽高可能让贴边标签越界。保留原始比例。
+      const json = JSON.stringify(section.position, null, 2);
+      try {
+        await navigator.clipboard.writeText(json);
+        copy.textContent = '已复制';
+      } catch {
+        window.prompt('复制 position 参数', json);
+      }
+    };
+    return url => {
+      section.position = null;
+      picture.replaceChildren(poster);
+      poster.alt = url ? '自选主图' : original.alt;
+      poster.src = url || original.src;
+      const data = url ? [i ? point(187.5, 250) : sticker('拼豆知识大挑战', 187.5, 250)] : samples[i];
+      layout = data.map((spec, index) => addAnchor(picture, spec, index));
+      fit();
+    };
+  });
+
+  function replay() {
+    boards.classList.remove('play');
+    void boards.offsetWidth;
+    boards.classList.add('play');
+  }
+  let custom;
+  function render(url) {
+    if (custom) URL.revokeObjectURL(custom);
+    custom = url;
+    for (const panel of panels) panel(url);
+    replay();
+  }
+  document.querySelector('#choose').onclick = () => file.click();
+  file.onchange = async () => {
+    if (!file.files.length) return;
+    const url = URL.createObjectURL(file.files[0]);
+    file.value = '';
+    const image = new Image();
+    image.src = url;
+    try {
+      await image.decode();
+      render(url);
+    } catch {
+      URL.revokeObjectURL(url);
+      alert('无法读取这张图片，请换一张重试。');
+    }
+  };
+  document.querySelector('#replay').onclick = replay;
+  zones.onchange = () => boards.classList.toggle('zones', zones.checked);
+  document.querySelector('#reset').onclick = () => {
+    zones.checked = false;
+    boards.classList.remove('zones');
+    render();
+  };
+  render();
+</script>
+</html>
