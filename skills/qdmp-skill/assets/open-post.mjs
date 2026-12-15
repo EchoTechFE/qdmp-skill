@@ -32,50 +32,67 @@ function validateImage(image) {
   }
 }
 
-// 小程序宿主不一定提供 URL / URLSearchParams。只校验入口格式，不改写原链接或二次编码 query。
-function isMiniAppLink(link) {
-  const match = /^https:\/\/(?:dev-)?qiandao\.com(\/[^?]*)\?(.+)$/i.exec(link);
-  if (!match || match[1] !== '/miniapp' || /[\\@\s#]/.test(link) || match[2].includes('//')) return false;
-
+// 小程序宿主不一定提供 URL / URLSearchParams。只在校验时解码，原链接随 files 原样传入。
+const redirectKey = /^(redirect|url|next|return|returnurl|return_url|callback|target|goto|jump|open|dest|destination|href|continue|to)$/i;
+function parseParams(query, nested = false) {
   const params = new Map();
+  for (const pair of query.split('&')) {
+    if (!pair) continue;
+    const split = pair.indexOf('=');
+    const key = decodeURIComponent(split < 0 ? pair : pair.slice(0, split));
+    const value = split < 0 ? '' : decodeURIComponent(pair.slice(split + 1));
+    if ((!nested && params.has(key)) || redirectKey.test(key.trim())) return null;
+    if (/[\\@]|\/\/|(?:javascript|data|vbscript):/i.test(key + '=' + value)) return null;
+    params.set(key, value);
+  }
+  return params;
+}
+
+// showType 只控制外观。链接按关联对象分流，长 ID 全程按字符串比较。
+function matchesAnchorLink(link, spuId) {
+  if (typeof link !== 'string' || /[\\@\s#]/.test(link)) return false;
+  const match = /^https:\/\/(?:dev-)?qiandao\.com(\/[^?]*)\?(.+)$/i.exec(link);
+  if (!match || match[1].includes('//')) return false;
   try {
-    for (const pair of match[2].split('&')) {
-      if (!pair) continue;
-      const split = pair.indexOf('=');
-      const key = decodeURIComponent(split < 0 ? pair : pair.slice(0, split));
-      if (params.has(key)) return false;
-      params.set(key, split < 0 ? '' : decodeURIComponent(pair.slice(split + 1)));
+    const [, path, query] = match;
+    const params = parseParams(query);
+    if (!params) return false;
+    if (spuId !== undefined) {
+      return /^\/spu(?:\/|$)/.test(path) && !decodeURIComponent(path).split('/').includes('..')
+        && params.get('id') === spuId;
     }
+    if (path !== '/miniapp' || !/^[A-Za-z0-9_-]+$/.test(params.get('appId') || '')) return false;
+    if (params.has('path') && !/^\/?[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/.test(params.get('path'))) return false;
+    return !params.has('query') || parseParams(params.get('query'), true) !== null;
   } catch {
     return false;
   }
-  if (!/^[A-Za-z0-9_-]+$/.test(params.get('appId') || '')) return false;
-  return !params.has('path') || /^\/?[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/.test(params.get('path'));
 }
 
-function validateAnchor({ showType, text, link = '', relatedType, relatedId, image, position }) {
+function validateAnchor({ showType, text = '', link, relatedType, relatedId, image, position }) {
   if (!['imageLabel', 'button'].includes(showType)) throw new Error('showType 只能为 imageLabel 或 button');
   if (typeof text !== 'string' || Array.from(text).length > 15) throw new Error('标签文案最多 15 个字');
-  if (typeof link !== 'string') throw new Error('标签 link 必须是字符串');
-  const target = link.trim();
-  if (showType === 'button' && !target) throw new Error('按钮标签（button）必须填写小程序链接');
-  if (target && !isMiniAppLink(target)) {
-    const hint = showType === 'imageLabel' ? '。仅关联商品时请省略 link，保留 relatedType 和 relatedId' : '';
-    throw new Error(showType + ' 的 link 必须是千岛小程序链接（/miniapp?appId=...）' + hint);
-  }
-  if (image !== undefined) {
-    if (showType === 'imageLabel') throw new Error('呼吸点标签（imageLabel）不支持配图，请省略 image 字段');
-    validateImage(image);
-  }
   if (relatedType !== undefined || relatedId !== undefined) {
     if (relatedType !== 'SPU' || typeof relatedId !== 'string' || !/^[1-9]\d*$/.test(relatedId)) {
       throw new Error('关联商品时请填写 relatedType 为 SPU，relatedId 为正整数字符串');
     }
   }
-  if (position === undefined) return;
+  if (!matchesAnchorLink(link, relatedId)) {
+    const expected = relatedType === 'SPU'
+      ? '商品链接（/spu?id=...），id 必须与 relatedId 一致'
+      : '千岛小程序链接（/miniapp?appId=...）';
+    throw new Error(showType + ' 的 link 必须填写' + expected);
+  }
+  if (image !== undefined) validateImage(image);
+  // iOS 会一次解码全部图片，任意标签缺少中心点或链接都会使整组预填失败。
   const { x, y } = position?.centerPointRatio ?? {};
-  const { width, height } = position?.sizeRatio ?? {};
-  if (![x, y, width, height].every(Number.isFinite)
+  if (![x, y].every(v => Number.isFinite(v) && v >= 0 && v <= 1)) {
+    throw new Error('请填写 position.centerPointRatio，x 和 y 必须在 0 到 1 之间');
+  }
+  if (position.deltaAngle !== undefined && !Number.isFinite(position.deltaAngle)) throw new Error('标签角度无效');
+  if (position.sizeRatio === undefined) return;
+  const { width, height } = position.sizeRatio ?? {};
+  if (![width, height].every(Number.isFinite)
     || width <= 0 || width > 1 || height <= 0 || height > 1
     || x < width / 2 || x > 1 - width / 2
     || y < height / 2 || y > 1 - height / 2) {
@@ -123,7 +140,8 @@ export function buildOpenPostParams(qd, { islandId, title, content, files = [], 
 
 // 仅用于 success 回调。旧容器可能只确认发布页已打开。
 export function readOpenPostResult(res) {
-  if (res?.result === 'cancel' || res?.errMsg === 'openPost:cancel') return 'cancelled';
-  if (res?.result === 'fail' || (res?.errMsg && res.errMsg !== 'openPost:ok')) return 'failed';
-  return res?.result === 'success' ? 'submitted' : 'unknown';
+  if (res?.result === 'cancel' || res?.event === 'cancel' || res?.errMsg === 'openPost:cancel') return 'cancelled';
+  if (res?.result === 'fail' || res?.event === 'fail' || (res?.errMsg && res.errMsg !== 'openPost:ok')) return 'failed';
+  const submitted = res?.event === 'submit' && /^[1-9]\d*$/.test(res.post_id);
+  return res?.result === 'success' || submitted ? 'submitted' : 'unknown';
 }

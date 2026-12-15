@@ -22,7 +22,7 @@ allowed-tools: [Bash, Read, Write, Edit, Glob, Grep, AskUserQuestion, Skill, Age
 
 ## 启动先检查 Skill 更新
 
-其他任务先运行 `node <实际 Skill 目录>/scripts/ensure-current.mjs ensure --host <实际宿主> --cwd <实际工作目录> --skill-dir <实际 Skill 目录> --loaded-version 1.1.28`。宿主用 `codex`、`claude-code` 或 `qoder`，目录均用现有的绝对路径。保留本条指令里的版本，它表示当前会话读取的 Skill 版本。只读任务改用 `diagnose`。PATH 找不到 Node 时用实际宿主或版本管理器提供的 Node 可执行文件。检查目标取官方仓库已发布的最高稳定 GitHub Release（`vX.Y.Z`）。
+其他任务先运行 `node <实际 Skill 目录>/scripts/ensure-current.mjs ensure --host <实际宿主> --cwd <实际工作目录> --skill-dir <实际 Skill 目录> --loaded-version 1.1.29`。宿主用 `codex`、`claude-code` 或 `qoder`，目录均用现有的绝对路径。保留本条指令里的版本，它表示当前会话读取的 Skill 版本。只读任务改用 `diagnose`。PATH 找不到 Node 时用实际宿主或版本管理器提供的 Node 可执行文件。检查目标取官方仓库已发布的最高稳定 GitHub Release（`vX.Y.Z`）。
 
 同一宿主只保留一个启用的用户级 QDMP 渠道。优先使用已验证的新版安装，其余情况只更新当前加载的渠道。待当前会话实际加载已发布新版且内容校验通过后，脚本再停用重复入口。停用复验通过后删除本次清理的临时备份。
 
@@ -299,7 +299,8 @@ questions:
 - 横屏与自动旋转：读取 [development-guide.md](./knowledge/development-guide.md) 的「屏幕方向配置（SDK 1.0）」；按作用域修改全局 `app.config.js` 或页面 `index.config.js`，不要把 `pageOrientation` 当成运行时 Bridge API。
 - 截图黑屏或页面隐私模式：读取 [development-guide.md](./knowledge/development-guide.md) 的「截图黑屏（页面隐私模式）」；在目标页面配置 `screenShotForbidden: true`，Android、iOS、Harmony、Web 均支持。该字段是页面配置，不是 `qd.*` 方法，也不需要注册截屏监听。
 - 原生发帖、预填图文或在图上挂链接时，读取 [`qd.openPost` 调用与标签示例](./knowledge/bridge-api-guide.md#qdopenpost--打开帖子发布页)。图片 `files` 和帖子底部关联项 `labels` 分别做 JSON 序列化和 UTF-8 Base64 编码，回跳信息 `bizData` 只做 JSON 序列化。仅收到 `success` 回调时不能断定用户已发帖。
-  - 在 `files[].anchor` 中，**呼吸点标签**（`imageLabel`）用圆点标记商品，必须省略 `image`。仅关联商品时传 `relatedType: 'SPU'` 和字符串 `relatedId`，省略 `link`。**按钮标签**（`button`）必须填写 `link`，可用 `image: { mimeType, fileType, value }` 设置按钮图标。两种标签的非空 `link` 都只接受千岛小程序链接，传商品详情链接 `/spu` 会导致整帖被拒（`41001 daoLink 不合法`）。
+  - `files[].anchor` 每项都要传 `showType`、非空 `link` 和 `position.centerPointRatio`。用 `showType` 选择样式。**呼吸点标签**（`imageLabel`）显示圆点，省略 `image`。**按钮标签**（`button`）可用 `image: { mimeType, fileType, value }` 设置图标。
+  - 按 `relatedType` 选择链接。关联商品时同时传 `relatedType: 'SPU'`、`relatedId: spuId` 和 `link: 'https://qiandao.com/spu?id=' + spuId`，两处使用同一个正整数字符串。不关联商品时省略 `relatedType` 和 `relatedId`，填写千岛小程序链接 `https://qiandao.com/miniapp?appId=...`。
   - 用户想看图上标签样式时，用实际发帖图片[模拟预览](./knowledge/bridge-api-guide.md#用自己的图片预览发帖效果)。仅接入 API 或解释参数时无需读取预览模板。
 - 取消想要或删除标记：读取 [bridge-api-guide.md](./knowledge/bridge-api-guide.md) 的「`qd.cancelWish` — 取消一条想要记录」和「`qd.cancelMark` — 删除一条 Mark 记录」；传列表或详情返回的记录 ID，不要误传 SPU ID，也不要改用同名 HTTP 接口。
 - IM 订阅消息：读取 [bridge-api-guide.md](./knowledge/bridge-api-guide.md) 的「IM 消息订阅」，使用业务提供的模板 ID，并处理每个模板的订阅结果。
