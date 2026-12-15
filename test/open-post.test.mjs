@@ -100,12 +100,14 @@ test("openPost success callbacks distinguish submission from dismissal, errors a
 const previewScript = fileURLToPath(new URL("../skills/qdmp-skill/scripts/preview-open-post.mjs", import.meta.url));
 const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
 const gif = "R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
+const webp = "UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA";
 
 function previewFixture(t) {
   const dir = mkdtempSync(join(tmpdir(), "open-post-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   writeFileSync(join(dir, "主图.png"), Buffer.from(png, "base64"));
   writeFileSync(join(dir, "cover.gif"), Buffer.from(gif, "base64"));
+  writeFileSync(join(dir, "icon.webp"), Buffer.from(webp, "base64"));
   const run = (...args) => spawnSync(process.execPath, [previewScript, ...args], { cwd: dir, encoding: "utf8" });
   return { dir, run };
 }
@@ -117,7 +119,7 @@ function readPreset(path) {
   return JSON.parse(data);
 }
 
-test("offline preview embeds the original bytes and escapes sticker text without rewriting it", t => {
+test("offline preview embeds the original bytes and escapes button text without rewriting it", t => {
   const { dir, run } = previewFixture(t);
   const text = "样例</script>$&";
   const result = run("--image", "主图.png", "--cover", "cover.gif", "--text", text, "--out", "preview.html");
@@ -125,6 +127,43 @@ test("offline preview embeds the original bytes and escapes sticker text without
   assert.deepEqual(readPreset(join(dir, "preview.html")), {
     image: "data:image/png;base64," + png, cover: "data:image/gif;base64," + gif, type: "compare", text,
   });
+});
+
+test("offline preview keeps the SPU cover separate from the mini app icon and button text", t => {
+  const { dir, run } = previewFixture(t);
+  const cover = "data:image/gif;base64," + gif;
+  const appIcon = "data:image/webp;base64," + webp;
+  const text = "做同款";
+  for (const [type, args, expected] of [
+    ["button", ["--app-icon", "icon.webp"], { appIcon, text }],
+    ["imageLabel", ["--cover", "cover.gif"], { cover }],
+    ["compare", ["--cover", "cover.gif", "--app-icon", "icon.webp"], { cover, appIcon, text }],
+    ["both", ["--app-icon", "icon.webp"], { appIcon, text }],
+  ]) {
+    const output = join(dir, type + ".html");
+    const result = run("--image", "主图.png", "--type", type, "--text", text, ...args, "--out", output);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(readPreset(output), { image: "data:image/png;base64," + png, type, ...expected });
+  }
+});
+
+test("offline preview maps imageLabel to a dot and button to a caption with an arrow", t => {
+  const { dir, run } = previewFixture(t);
+  const result = run("--image", "主图.png", "--out", "preview.html");
+  assert.equal(result.status, 0, result.stderr);
+  const html = readFileSync(join(dir, "preview.html"), "utf8");
+  const templates = new Map();
+  for (const [, id, body] of html.matchAll(/<template\b[^>]*\bid="([^"]+)"[^>]*>(.*?)<\/template>/gs)) {
+    templates.set(id, body);
+  }
+  const dot = templates.get("imageLabel");
+  const sticker = templates.get("button");
+  assert.ok(dot && sticker, "Missing imageLabel or button template");
+  assert.match(dot, /<span\b[^>]*class="[^"]*\bdot\b/);
+  assert.doesNotMatch(dot, /<img\b/);
+  assert.match(sticker, /<span\b[^>]*class="[^"]*\bsticker\b/);
+  assert.match(sticker, /<span\b[^>]*class="[^"]*\btitle\b/);
+  assert.match(sticker, /<svg\b[^>]*class="[^"]*\barrow\b/);
 });
 
 test("offline preview preserves explicit layouts without adding a cover or text", t => {
@@ -143,7 +182,9 @@ test("offline preview rejects non-images, invalid options and overwrites", t => 
   const output = join(dir, "preview.html");
   for (const args of [
     ["--image", "fake.png"],
+    ["--image", "主图.png", "--app-icon", "fake.png"],
     ["--image", "主图.png", "--type", "button", "--cover", "cover.gif"],
+    ["--image", "主图.png", "--type", "imageLabel", "--app-icon", "icon.webp"],
     ["--image", "主图.png", "--type", "unknown"],
     ["--image", "主图.png", "--text", "图".repeat(16)],
   ]) {
