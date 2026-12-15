@@ -8,11 +8,12 @@ const picture = { mimeType: "image/jpeg", fileType: "url", value: "https://examp
 const position = x => ({ deltaAngle: 0, centerPointRatio: { x, y: 0.5 }, sizeRatio: { width: 0.3, height: 0.1 } });
 const button = {
   showType: "button", text: "做同款✨", link: "https://qiandao.com/miniapp?appId=demo",
-  image: picture, position: position(0.25),
+  position: position(0.25),
 };
 const imageLabel = {
   showType: "imageLabel", text: "查看商品🛒", link: "https://example.com/product",
-  relatedType: "SPU", relatedId: spuId, image: picture, position: position(0.75),
+  relatedType: "SPU", relatedId: spuId, position: position(0.75),
+  image: { ...picture, value: "https://example.com/product.jpg" },
 };
 
 test("openPost preserves both anchors, Unicode and long IDs while encoding only files and labels", () => {
@@ -23,9 +24,24 @@ test("openPost preserves both anchors, Unicode and long IDs while encoding only 
   const fields = { islandId: "300358", title: "我的收藏", content: "第一行\n第二行🎉" };
   const input = { ...fields, files, labels, bizData };
   const params = buildOpenPostParams(qd, structuredClone(input));
+  const decodedFiles = decode(params.files);
+  const [decodedButton, decodedLabel] = decodedFiles[0].anchor;
+  assert.ok(!Object.hasOwn(decodedButton, "image"));
+  assert.deepEqual(decodedLabel.image, imageLabel.image);
   assert.deepEqual({
-    ...params, files: decode(params.files), labels: decode(params.labels), bizData: JSON.parse(params.bizData),
+    ...params, files: decodedFiles, labels: decode(params.labels), bizData: JSON.parse(params.bizData),
   }, { ...input, appId: "current" });
+});
+
+test("openPost rejects image on button and validates image on imageLabel", () => {
+  const withImage = (anchor, image) => buildOpenPostParams({}, {
+    files: [{ ...picture, anchor: [{ ...anchor, image }] }],
+  });
+  for (const image of [picture, "", null]) {
+    assert.throws(() => withImage(button, image), JSON.stringify(image));
+  }
+  assert.throws(() => withImage(imageLabel, { ...picture, value: "" }));
+  assert.throws(() => withImage(imageLabel, { ...picture, mimeType: "video/mp4" }));
 });
 
 test("openPost preserves temporary image paths and rejects videos and numeric label IDs", () => {
@@ -57,7 +73,7 @@ test("openPost enforces per-image limits, paired SPU fields and anchor bounds", 
   assert.doesNotThrow(() => build(Array(6).fill({ ...button, text: "🛒".repeat(15) })));
   assert.throws(() => build(Array(7).fill(button)));
   for (const changes of [
-    { showType: "invalid" }, { text: "字".repeat(16) }, { image: { ...picture, value: "" } },
+    { showType: "invalid" }, { text: "字".repeat(16) },
     { relatedType: "SPU" }, { relatedId: spuId }, { relatedType: "tag", relatedId: spuId },
     { position: position(0.9) },
   ]) {

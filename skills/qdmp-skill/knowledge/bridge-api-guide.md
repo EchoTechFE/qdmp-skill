@@ -273,21 +273,23 @@ if (filePath) {
 
 在对应图片的 `files[].anchor` 数组里配置可点击的标签。每项都要传 `showType`。下表是推荐搭配，`showType` 指定呈现样式，`link` 指定跳转目标。
 
-| 名称 | `showType` | 推荐放置的链接 | 示例 |
-| ---- | ---- | ---- | ---- |
-| **呼吸点标签** | `imageLabel` | SPU 详情链接 | 放在图中的商品旁，点击查看该款详情 |
-| **按钮标签** | `button` | 小程序链接 | 放在图片留白处，点击进入小程序生成同款 |
+| 名称 | `showType` | 标签配图 `image` | 推荐放置的链接 | 示例 |
+| ---- | ---- | ---- | ---- | ---- |
+| **呼吸点标签** | `imageLabel` | 支持，可用商品封面 | SPU 详情链接 | 放在图中的商品旁，点击查看该款详情 |
+| **按钮标签** | `button` | 不支持，必须省略字段 | 小程序链接 | 放在图片留白处，点击进入小程序生成同款 |
+
+只有 `imageLabel` 支持 `anchor[].image`。生成 `button` 时直接省略 `image`，不要传小程序图标、空字符串、`null` 或空对象。两种标签仍可放在同一张主图上。
 
 **不确定样式时，建议先在同一张图上模拟两种效果。** 在开发预览页用脉冲圆点和文案模拟呼吸点标签，用带底色的文案模拟按钮标签。调整位置，看看能否一眼分清两个入口、是否遮挡商品。再用下例打开千岛 App 原生发布页对照。该页面可以真实发帖，只试样式时看完直接取消。实际外观与点击范围以客户端为准。
 
 每张图最多 6 个标签，每个 `text` 最多 15 个字。关联 SPU 时同时传 `relatedType: 'SPU'` 和非空字符串 `relatedId`，不关联时同时省略。这里的 `'SPU'` 为大写，与帖子底部 `labels[].type` 的 `'spu'` 分开设置。
 
-下例中，`spuDetailUrl` 是业务已验证且与 `spuId` 对应的 SPU 详情链接。`posterUrl` 是主图，`coverUrl` 和 `iconUrl` 是两种标签的配图。`targetAppId` 是按钮标签要打开的小程序 ID，`patternId` 是图案 ID 字符串。
+下例中，`spuDetailUrl` 是业务已验证且与 `spuId` 对应的 SPU 详情链接。`posterUrl` 是帖子主图，`coverUrl` 只用于呼吸点标签的配图。`targetAppId` 是按钮标签要打开的小程序 ID，`patternId` 是图案 ID 字符串。
 
 **按钮标签和发布后回跳各自携带页面参数。** 按钮标签进入同款制作页，需把完整查询串编码一次放入小程序链接。`bizData` 进入搭配详情页，`query` 直接传页面查询串。两处路径按项目实际路由替换。
 
 ```js
-function openOutfitDraft({ posterUrl, spuId, spuDetailUrl, coverUrl, targetAppId, iconUrl, patternId }, onResult) {
+function openOutfitDraft({ posterUrl, spuId, spuDetailUrl, coverUrl, targetAppId, patternId }, onResult) {
   const query = `patternId=${encodeURIComponent(patternId)}`
   const miniAppUrl = `https://qiandao.com/miniapp?appId=${encodeURIComponent(targetAppId)}`
     + `&path=pages/create/index&query=${encodeURIComponent(query)}`
@@ -318,7 +320,6 @@ function openOutfitDraft({ posterUrl, spuId, spuDetailUrl, coverUrl, targetAppId
           showType: 'button', // 按钮标签
           text: '生成同款',
           link: miniAppUrl,
-          image: { mimeType: 'image', fileType: 'url', value: iconUrl },
           position: {
             deltaAngle: 0,
             centerPointRatio: { x: 0.5, y: 0.85 },
