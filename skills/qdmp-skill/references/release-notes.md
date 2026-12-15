@@ -1,10 +1,11 @@
-# QDMP Skill v1.1.28
+# QDMP Skill v1.1.29
 
 ## 用户可见更新
 
-- 修正了 `qd.openPost` 的双标签示例和链接校验。呼吸点（`imageLabel`）仅关联商品时，传 `relatedType: 'SPU'` 和正整数字符串 `relatedId`，省略 `link` 和 `image`。
-- 按钮（`button`）必须填写千岛小程序链接。两种标签的非空 `link` 都会在打开发布器前检查，提前拦截会导致 `41001 daoLink 不合法` 的 `/spu` 商品详情链接。
+- 修正了 `qd.openPost` 的链接校验和双标签示例。每个图上标签都要传非空 `link` 和 `position.centerPointRatio`，避免 iOS 6.73 提示「分享内容暂不可用」。
+- 按 `relatedType` 选择链接。关联 SPU 时，商品链接中的 `id` 必须与 `relatedId` 一致。未关联 SPU 时，省略两个关联字段并填写千岛小程序链接。
+- 兼容 iOS 返回 `event: 'submit'` 和有效 `post_id` 的提交回调。取消和失败信号仍优先处理。
 
 ## 升级方式
 
-按原渠道更新 Skill，重新加载宿主或开启新会话。已复制旧版 `open-post.mjs` 的项目需同步更新项目内的校验代码，并移除商品呼吸点中指向 `/spu` 的 `link`，保留商品关联字段。请在目标客户端验证呼吸点的点击行为。
+按原渠道更新 Skill，重新加载宿主或开启新会话。从 v1.1.28 升级时，请同步更新项目中的 `open-post.mjs` 和发帖草稿。为关联商品的标签补回 `link: 'https://qiandao.com/spu?id=' + spuId`，保留 `relatedType: 'SPU'` 和 `relatedId: spuId`，并检查每个标签的中心坐标。

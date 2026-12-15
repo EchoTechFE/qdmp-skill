@@ -222,7 +222,7 @@ qd.joinIsland({ islandId: '301964' })
 | `labels` | `string` | 否 | 帖子底部关联的 SPU 或话题，编码前为 `{ id, type }[]` |
 | `files` | `string` | 否 | 预填图片数组，支持网络图片和本地临时图片。每张图可单独设置 `anchor`，不支持视频 |
 | `bizData` | `string` | 否 | 发布后的小程序回跳入口，传 `JSON.stringify({ ShowTitle, path, query })` |
-| `success` | `BridgeSuccessCallback` | 否 | 检查 `result` 与 `errMsg`，区分提交、取消、失败及结果未知 |
+| `success` | `BridgeSuccessCallback` | 否 | 检查 `result`、`errMsg`、`event` 和 `post_id`，区分提交、取消、失败及结果未知 |
 | `fail` | `BridgeFailCallback` | 否 | 调用失败，保留原始错误 |
 | `complete` | `BridgeCompleteCallback` | 否 | 调用结束时清理状态，不能据此认定已提交 |
 
@@ -271,20 +271,20 @@ if (filePath) {
 
 #### 呼吸点标签和按钮标签
 
-在对应图片的 `files[].anchor` 数组里配置标签。每项都要传 `showType`。用 `imageLabel` 标记商品位置，用 `button` 提供小程序入口。
+每张图的 `files[].anchor` 最多放 6 个标签，每个 `text` 最多 15 个字。每项都要传 `showType`、非空 `link` 和 `position.centerPointRatio`（含 `x`、`y`）。iOS 6.73 中任一标签缺少链接或中心坐标，都可能提示「分享内容暂不可用」。
 
-| 名称 | `showType` | 标签配图 `image` | 跳转目标 `link` | 示例 |
-| ---- | ---- | ---- | ---- | ---- |
-| **呼吸点标签** | `imageLabel` | 不支持，省略此字段 | 可选，仅关联 SPU 时省略 | 商品上的白色呼吸点 |
-| **按钮标签** | `button` | 可选，用于设置按钮图标 | 必填千岛小程序链接 | 带小程序图标和「做同款」文案的白色按钮 |
+**按 `relatedType` 选择链接，按 `showType` 选择样式。** 两种样式都遵循同一套链接规则。
 
-**商品关联和小程序跳转分开配置。** 关联 SPU 时同时传 `relatedType: 'SPU'` 和正整数字符串 `relatedId`，不关联时同时省略。这里的 `'SPU'` 为大写，与帖子底部 `labels[].type` 的 `'spu'` 分开设置。省略 `link` 时，服务端不会自动生成商品详情链接，呼吸点的点击行为需在目标客户端验证。
+| 标签关联 | 关联字段 | 必填的 `link` |
+| ---- | ---- | ---- |
+| 关联商品 | `relatedType: 'SPU'` 和 `relatedId: spuId` | `'https://qiandao.com/spu?id=' + spuId`，链接中的 `id` 与 `relatedId` 使用同一个正整数字符串 |
+| 不关联商品 | 同时省略 `relatedType` 和 `relatedId` | 千岛小程序链接，生产环境使用 `https://qiandao.com/miniapp?appId=...` |
 
-两种标签的非空 `link` 都必须是合法的千岛小程序链接，生产环境使用 `https://qiandao.com/miniapp?appId=...`。即使已关联 SPU，传入 `https://qiandao.com/spu?id=...` 也会导致整帖被拒。遇到 `41001 daoLink 不合法` 时，逐项检查 `files[].anchor[].link`。如果项目复制过要求所有标签必填链接的旧版校验器，请同步更新 [open-post.mjs](../assets/open-post.mjs)。
+建议用呼吸点（`imageLabel`）标记商品，用按钮（`button`）打开小程序。即使换了样式，关联商品的按钮仍须传对应的商品链接，未关联商品的呼吸点仍须传小程序链接。帖子底部的 `labels[].type` 使用小写 `'spu'`，与图上标签的 `relatedType: 'SPU'` 分开设置。
 
-只有 `button` 支持 `files[].anchor[].image`。图标使用图片描述对象 `{ mimeType, fileType, value }`，网络图片用 `fileType: 'url'`，本地临时图片用 `fileType: 'file'`。未设置图标时省略 `image`。不要用 `icon` 字段代替 `image`。呼吸点标签即使关联了 SPU 也不传商品封面。帖子主图仍放在外层 `files[]` 中。
+原生呼吸点不显示图标，省略 `image`。按钮图标可选，用 `image: { mimeType, fileType, value }` 设置，网络图片用 `fileType: 'url'`，本地临时图片用 `fileType: 'file'`。未设置图标时省略 `image`。不要用 `icon` 字段代替 `image`。帖子主图仍放在外层 `files[]` 中。
 
-每张图最多 6 个标签，每个 `text` 最多 15 个字。
+从 v1.1.28 升级时，同步更新项目中的 [open-post.mjs](../assets/open-post.mjs) 和发帖草稿，为每个关联 SPU 的标签补回商品链接。遇到 `41001 daoLink 不合法` 时，逐项核对 `files[].anchor[]` 的关联字段、链接类型和商品 ID。
 
 #### 用自己的图片预览发帖效果
 
@@ -314,7 +314,7 @@ node "<Skill 目录>/scripts/preview-open-post.mjs" --image "<本地主图>" --o
 
 #### 同一张图上配置两种标签
 
-下例中，呼吸点通过 `spuId` 关联商品，省略 `link` 和 `image`。`posterUrl` 是帖子主图，`appIconUrl` 是可选的小程序按钮图标地址。`targetAppId` 是按钮标签要打开的小程序 ID，`patternId` 是图案 ID 字符串。
+下例中，呼吸点的商品链接和关联字段共用 `spuId`。`posterUrl` 是帖子主图，`appIconUrl` 是可选的小程序按钮图标地址。`targetAppId` 是按钮标签要打开的小程序 ID，`patternId` 是图案 ID 字符串。
 
 **按钮标签和发布后回跳各自携带页面参数。** 按钮标签进入同款制作页，需把完整查询串编码一次放入小程序链接。`bizData` 进入搭配详情页，`query` 直接传页面查询串。两处路径按项目实际路由替换。
 
@@ -338,6 +338,7 @@ function openOutfitDraft({ posterUrl, spuId, appIconUrl, targetAppId, patternId 
           text: '搭配单品',
           relatedType: 'SPU',
           relatedId: spuId,
+          link: 'https://qiandao.com/spu?id=' + spuId,
           position: {
             deltaAngle: 0,
             centerPointRatio: { x: 0.35, y: 0.4 },
@@ -370,13 +371,13 @@ function openOutfitDraft({ posterUrl, spuId, appIconUrl, targetAppId, patternId 
 
 #### 处理回调与真机验证
 
-部分客户端会把取消或加载失败也交给 `success`。`readOpenPostResult` 返回以下本地状态，第二个回调参数保留原始结果。
+部分客户端会把取消或加载失败也交给 `success`。优先处理取消和失败信号，再判断是否提交。`readOpenPostResult` 返回以下本地状态，第二个回调参数保留原始结果。
 
 | 本地状态 | 收到的结果 | 页面处理 |
 | ---- | ---- | ---- |
 | `cancelled` | `result === 'cancel'` 或 `errMsg === 'openPost:cancel'` | 保留草稿，允许重新打开 |
 | `failed` | `result === 'fail'`、`openPost:fail`、`openPost:loaderror` 等错误，或进入 `fail` | 检查 `code`、`reason`、`errMsg`，提示用户手动重试 |
-| `submitted` | 明确返回 `result === 'success'` 且无取消或错误信号 | 提示已提交，可读取 `post_id` |
+| `submitted` | `result === 'success'`，或 iOS 同时返回 `event === 'submit'` 和有效的 `post_id`。两种情况都需先排除取消和失败 | 提示已提交，可读取 `post_id` |
 | `unknown` | 仅有 `openPost:ok` 或缺少明确结果 | 提示用户在千岛确认，不能宣称已发布或发放奖励 |
 
 页面发起调用时防止重复点击。旧容器返回时可能没有回调，可在 `useDidHide` 记录本次离开，在 `useDidShow` 确认返回后释放加载状态。返回页面本身不能证明提交成功。
