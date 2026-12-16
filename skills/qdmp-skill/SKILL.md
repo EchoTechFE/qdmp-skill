@@ -1,6 +1,6 @@
 ---
 name: qdmp-skill
-description: "千岛小程序开发助手（外部版），用于前后端开发、云服务接口调用与排查、云数据库与数据建模、心愿单、qd.openPost 原生发帖与图上标签效果预览、OSS 图片/视频 POST 上传、手机号授权、WebView 域名配置、数据验收、部署与发布、真机扫码调试和设置体验版。涉及千岛云服务 404、接口不存在、频繁重试或 WAF 封 IP 时也使用。"
+description: "千岛小程序开发助手（外部版），用于前后端开发、云服务接口调用与排查、云数据库与数据建模、心愿单、qd.openPost 原生发帖与图上标签效果预览、OSS 图片/视频 POST 上传、手机号授权、WebView 域名配置、数据验收、部署与发布、真机扫码调试、设置体验版和 Skill 问题反馈工单。涉及千岛云服务 404、接口不存在、频繁重试或 WAF 封 IP 时也使用。"
 allowed-tools: [Bash, Read, Write, Edit, Glob, Grep, AskUserQuestion, Skill, Agent,
                 mcp__qdmp-gitlab__qdmp_gitlab_list_versions, mcp__qdmp-gitlab__qdmp_gitlab_get_version,
                 mcp__qdmp-gitlab__qdmp_gitlab_diff, mcp__qdmp-gitlab__qdmp_gitlab_publish,
@@ -14,6 +14,8 @@ allowed-tools: [Bash, Read, Write, Edit, Glob, Grep, AskUserQuestion, Skill, Age
 
 帮助开发者快速创建、开发、调试和部署千岛小程序。发布范围、顺序、审查及验收规则由本 Skill 维护；Agent 按规则编排，CLI 执行模板、构建、上传和 MCP 调用并返回事实，MCP/API 服务由平台实现。完整前后端流程由 Agent 串联，不由某一条后端命令自动完成。
 
+**Skill 反馈工单**。用户主动要求反馈时，按[工单流程](./references/work-tickets.md)调用 `qdmp-cli work-ticket prepare --json` 在本机准备脱敏草稿。对同一未解决问题，若用户连续两次追问仍无有效答复，或 Agent 连续两轮实际排查均无实质进展，第二轮先回答当前问题，再准备草稿并简短建议一次。仅在用户明确确认这份正文和附件后提交。拒绝、跳过或取消时丢弃草稿，沉默或换题时不提交，不反复询问。反馈状态不改变原任务的授权、方案或优先级。仅处理反馈时直接走工单流程，跳过项目定位、更新检查和收集引导。
+
 **仅整理或审查 PRD**：根据用户指定目录或工程标记定位小程序根目录，先执行 [PRD 盘点](./knowledge/prd-lifecycle.md#盘点历史版本)。只有用户要求收敛时才进入 [合并与归档](./knowledge/prd-lifecycle.md#合并与归档)。这条文档路径直接执行，不经过软件更新、收集引导、CLI 或旧项目迁移。
 
 **外部小工具迁移**：当用户请求将小红书小工具迁移为千岛小程序，先确认源码与验收目录，再按[迁移入口](./migration/xhs-h5/README.md)调用 CLI 扫描、生成并本地构建。缺少 AppID 时先迁移代码，真机验收或正式发布阶段再引导创建或输入 AppID。含云存储的项目按当前目标自动准备缺失资源，真机默认开发环境，正式上线使用正式环境。[云存储准备流程](./migration/xhs-h5/cloud-storage.md#先迁移后按目标环境自动准备) 导入分流优先于旧千岛项目结构迁移。
@@ -22,7 +24,7 @@ allowed-tools: [Bash, Read, Write, Edit, Glob, Grep, AskUserQuestion, Skill, Age
 
 ## 启动先检查 Skill 更新
 
-其他任务先运行 `node <实际 Skill 目录>/scripts/ensure-current.mjs ensure --host <实际宿主> --cwd <实际工作目录> --skill-dir <实际 Skill 目录> --loaded-version 1.1.29`。宿主用 `codex`、`claude-code` 或 `qoder`，目录均用现有的绝对路径。保留本条指令里的版本，它表示当前会话读取的 Skill 版本。只读任务改用 `diagnose`。PATH 找不到 Node 时用实际宿主或版本管理器提供的 Node 可执行文件。检查目标取官方仓库已发布的最高稳定 GitHub Release（`vX.Y.Z`）。
+其他任务先运行 `node <实际 Skill 目录>/scripts/ensure-current.mjs ensure --host <实际宿主> --cwd <实际工作目录> --skill-dir <实际 Skill 目录> --loaded-version 1.1.30`。宿主用 `codex`、`claude-code` 或 `qoder`，目录均用现有的绝对路径。保留本条指令里的版本，它表示当前会话读取的 Skill 版本。只读任务改用 `diagnose`。PATH 找不到 Node 时用实际宿主或版本管理器提供的 Node 可执行文件。检查目标取官方仓库已发布的最高稳定 GitHub Release（`vX.Y.Z`）。
 
 同一宿主只保留一个启用的用户级 QDMP 渠道。优先使用已验证的新版安装，其余情况只更新当前加载的渠道。待当前会话实际加载已发布新版且内容校验通过后，脚本再停用重复入口。停用复验通过后删除本次清理的临时备份。
 
