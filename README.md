@@ -33,7 +33,7 @@ skills/
 
 ### 已安装旧版的升级与诊断
 
-当前版本 1.1.29 涵盖三个宿主的插件包和四个 Skill。可以用自己的图片[本地预览千岛发帖效果](skills/qdmp-skill/knowledge/bridge-api-guide.md#用自己的图片预览发帖效果)，对比关联 SPU 的呼吸点标签和跳转小程序的按钮标签。
+当前版本 1.1.30 涵盖三个宿主的插件包和四个 Skill。可以用自己的图片[本地预览千岛发帖效果](skills/qdmp-skill/knowledge/bridge-api-guide.md#用自己的图片预览发帖效果)，对比关联 SPU 的呼吸点标签和跳转小程序的按钮标签。
 
 从 v1.1.28 升级时，请同步更新项目中的 [open-post.mjs](skills/qdmp-skill/assets/open-post.mjs) 和发帖草稿。每个图上标签都要填写 `link` 和 `position.centerPointRatio`。关联 SPU 的标签需补回 `https://qiandao.com/spu?id=...`，其中 `id` 与 `relatedId` 一致。未关联 SPU 的标签使用千岛小程序链接。参见[双标签示例](skills/qdmp-skill/knowledge/bridge-api-guide.md#同一张图上配置两种标签)。
 
@@ -224,6 +224,10 @@ claude mcp add --transport http qdmp-aliyun https://openapi.qiandao.com/aliyun/m
 > **注意：** MCP 服务需要在实际宿主分别配置。工具参数、正式环境限制和副作用见 [后端 MCP 清单](skills/qdmp-skill/references/backend-mcp.md)。后端打包、上传与工具编排不依赖浏览器。
 
 ---
+
+### Skill 反馈工单
+
+用户主动要求反馈，或同一问题连续两轮排查没有进展时，Skill 可通过 `qdmp-cli work-ticket` 在本机准备脱敏草稿。用户确认正文和附件后，CLI 使用正式登录态上传附件并提交工单。无需注册宿主工具、手动复制凭据或打开小程序项目。详见[反馈条件、附件和失败处理](skills/qdmp-skill/references/work-tickets.md)。
 
 ## 触发方式
 
