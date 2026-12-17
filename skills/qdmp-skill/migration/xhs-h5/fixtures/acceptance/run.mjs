@@ -82,9 +82,10 @@ const testProfile = join(out, "field-card-profile.json");
 const shareCard = { title: "散步观察卡", envVersion: "trial" };
 await writeFile(testProfile, JSON.stringify({ ...firstProfile, shareCard, allowPostComposer: true }));
 const dir = join(out, "directory");
-const left = check(convert(source, dir, [
+const directoryRun = convert(source, dir, [
   "--preview-partial", "--app-id", "sample-app", ...(values.rules ? ["--rules", resolve(values.rules)] : []),
-], testProfile));
+], testProfile);
+const left = check(directoryRun);
 const rules = join(dir, "scan", "rules.json");
 assert.equal(hash(await readFile(rules)), left.rules.sha256);
 const zipped = join(out, "zip");
@@ -150,6 +151,28 @@ for (const event of events) {
 assert(vue.includes('@tap="workflow.run(') && vue.includes('@input="workflow.update('));
 runs.push("api-inventory-41", "blocked-actions-10-excluded", "managed-mongodb-adapters-4", "scenario-api-dependencies");
 
+const summary = left.migrationSummary;
+const note = await readFile(join(dir, "evidence", "migration-summary.md"), "utf8");
+assert.deepEqual(summary, right.migrationSummary);
+assert.deepEqual(summary, (await json(join(dir, "evidence", "coverage.json"))).migrationSummary);
+assert.deepEqual(summary, (await json(join(dir, "miniapp", "xhs-migration-report.json"))).migrationSummary);
+assert.equal(summary.counts.affectedApis, expected.blocked.length);
+assert.equal(summary.counts.omitted, events.length);
+for (const api of expected.blocked) assert(note.includes(api), api);
+for (const event of events) {
+  assert(summary.changes.some(row => row.kind === "omitted" && row.label === event.label), event.label);
+  assert(directoryRun.stderr.includes(event.label));
+}
+assert.match(directoryRun.stderr, /完整清单.*migration-summary.md/);
+assert.match(note, /分享观察图片.*share.*不支持/);
+assert.doesNotMatch(note, /分享小工具卡片.*不支持/);
+assert.match(note, /归档观察文件.*saveFile.*index.html:/);
+assert.match(note, /pagehide.*复测/);
+assert.match(note, /click → tap/);
+assert.match(note, /1px → 2rpx/);
+assert.match(note, /已生成云存储后端/);
+runs.push("user-facing-migration-summary");
+
 const payload = await readFile(rules);
 const changed = join(out, "changed-rules.json");
 await writeFile(changed, Buffer.concat([payload, Buffer.from("\n")]));
@@ -175,6 +198,23 @@ runs.push("digest-rejection", "explicit-partial-required", "zip-collision-reject
 const portable = join(out, "vanilla");
 const basic = check(convert(join(migration, "fixtures", "vanilla-draft"), portable, ["--rules", rules]));
 assert.equal(basic.adapter, "direct");
+assert.equal(basic.migrationSummary.counts.affectedApis, 0);
+assert.equal(basic.migrationSummary.counts.omitted, 0);
+assert.match(await readFile(join(portable, "evidence", "migration-summary.md"), "utf8"), /未迁移的能力与交互\n- 本次未发现/);
+
+const grouped = join(out, "grouped-source");
+await cp(join(migration, "fixtures", "field-card"), grouped, { recursive: true });
+const groupedHtml = join(grouped, "index.html");
+await writeFile(groupedHtml, (await readFile(groupedHtml, "utf8")).replace("<body>", '<body><button id="outside">页外入口</button>'));
+const groupedResult = check(convert(grouped, join(out, "grouped"), ["--rules", rules, "--preview-partial"], testProfile));
+const omissions = groupedResult.migrationSummary.changes.filter(row => row.kind === "omitted");
+for (const label of ["页外入口", "整理和分享", "分享小工具卡片", "观察挑战", "打开赞赏面板"]) {
+  assert(omissions.some(row => row.label === label), label);
+}
+assert(omissions.find(row => row.label === "分享小工具卡片").apis.includes("AI.createModel"));
+assert(!groupedResult.migrationSummary.changes.some(row => row.kind === "review" && row.label === "分享小工具卡片"));
+assert.equal(groupedResult.migrationSummary.limitations.length, 0);
+runs.push("parent-and-outside-root-omissions");
 assert.equal(basic.coverage.events, 4);
 assert.equal(basic.coverage.scenarios, 3);
 const plain = await moduleAt(join(portable, "miniapp", "frontend", "src", "pages", "index", "workflow.js"));
