@@ -24,7 +24,7 @@
 
 仅本次涉及后端时，按[后端构建检查](./backend-production.md#构建与内部归档校验)验证。打包产物含配置，按秘密制品保护。
 
-认证路由的前端请求体只接受 `{ code }`。默认 Go 模板从根 `qdmp-config.json` 读取 `appId`，保留 `appSecret` 的 `${QDMP_APP_SECRET}` 引用。后端在运行时读取平台注入的密钥，固定使用 `AUTHORIZATION_CODE` 请求平台 `/auth/v1/token`；不接收客户端指定的应用凭证或授权类型，不将密钥放入前端环境变量、产物或响应。登录成功须核对 HTTP、业务码及完整会话字段，用户 `openId` 只取换票成功响应的 `data.openId`，禁止从 `user.me`（`GET /user/v1/me`）或手机号响应读取、映射或补齐。缺少有效身份时按响应不完整处理，不调用其他接口兜底，也不自动重放授权码；刷新保留换票身份，退出或切号时清理旧会话。完整规则见 [用户登录换票与 openId](./development-guide.md#用户登录换票与-openid)。
+认证路由的前端请求体只接受 `{ code }`。默认 Go 模板由后端从根 `qdmp-config.json` 的受保护配置读取 `appId`、`appSecret`，正式发布由 CLI 注入私有构建副本，固定使用 `AUTHORIZATION_CODE` 请求平台 `/auth/v1/token`；不接收客户端指定的应用凭证或授权类型，不将密钥放入前端环境变量、产物或响应。登录成功须核对 HTTP、业务码及完整会话字段，用户 `openId` 只取换票成功响应的 `data.openId`，禁止从 `user.me`（`GET /user/v1/me`）或手机号响应读取、映射或补齐。缺少有效身份时按响应不完整处理，不调用其他接口兜底，也不自动重放授权码；刷新保留换票身份，退出或切号时清理旧会话。完整规则见 [用户登录换票与 openId](./development-guide.md#用户登录换票与-openid)。
 
 本步骤仅本地初始化和构建，不上传、不创建远端仓库、不触发正式发版。用户要求正式发布时再走后端发布流程。
 
@@ -360,9 +360,7 @@ rg -n "BACKEND_BASE" <frontendDir> -g '*.js' -g '*.ts' -g '*.vue'
 
 确定部署目标与范围后，在上传、提审或后端发布前，从项目根目录运行 `qdmp-cli deploy prepare --scope <frontend|backend|fullstack> --json`。首次预检只读。普通前端上传明确传 `--scope frontend`，即使项目也包含后端。生产部署的登录、预检、上传、体验版和提审使用同一个生产 AppID；预检 API 固定为 `https://api.qiandao.com`。按 JSON 的 `status` 分流，只有 `ready` 表示准备完成。对话只展示当前状态、下一步和需要确认的影响，不转发预检原始 JSON、凭据页面链接或手填配置步骤。
 
-后端保留 `qdmp-cli` 默认模板的 `"appSecret": "${QDMP_APP_SECRET}"`。平台在后端启动时注入真实值，预检无需查询密钥。旧项目缺少或留空该字段时，在已授权的配置范围内先补回引用，再复跑只读预检，避免直接执行 `--apply` 触发密钥查询。已有显式配置继续兼容。
-
-新版 CLI 的托管 MongoDB 请求复用生产登录 Bearer，通过 miniapp-biz 代理访问 qdmp-web。状态查询校验应用权限，只返回实例状态。应用的 `OWNER`、`ADMIN` 和 `COOP` 均可查询实例状态。仅 `OWNER` 和 `ADMIN` 可在确认操作影响后通过 CLI 开通生产 MongoDB、初始化或重置生产数据库凭据。开通和凭据操作各有独立的写入口，以当前 CLI 的预检结果和平台鉴权为准。已有连接配置照常复用，空配置不代表实例未开通。
+新版 CLI 的托管 MongoDB 请求复用生产登录 Bearer，通过 miniapp-biz 代理访问 qdmp-web。状态查询校验应用权限，只返回实例状态。应用的 `OWNER`、`ADMIN` 和 `COOP` 均可查询实例状态、获取缺少的 AppSecret。仅 `OWNER` 和 `ADMIN` 可在确认操作影响后通过 CLI 开通生产 MongoDB、初始化或重置生产数据库凭据。开通和凭据操作各有独立的写入口，以当前 CLI 的预检结果和平台鉴权为准。已有连接配置照常复用，空配置不代表实例未开通。
 
 | 预检状态 | 处理 |
 | --- | --- |
@@ -371,7 +369,7 @@ rg -n "BACKEND_BASE" <frontendDir> -g '*.js' -g '*.ts' -g '*.vue'
 | `app_id_required` | 展示返回的开放平台和申请链接。用户可申请小程序，审核通过后复制 AppID，也可使用已注册的小程序。用宿主对话框收集 AppID，带 `--app-id <用户提供的值>` 复跑预检。 |
 | `app_unavailable` / `app_not_ready` | 展示目标应用链接和实际状态，引导核对 AppID、审核状态或 EMP 类型。用户完成处理后复检一次。 |
 | `app_permission_required` | 暂停写操作，核对 CLI 当前登录账号在目标应用中的角色。返回 `databasePhase` 且无 `httpStatus` 时，CLI 已在本地拦截生产 MongoDB 写操作。返回 `httpStatus: 403` 时，平台拒绝了本次 MongoDB 凭据请求。 |
-| `app_secret_permission_required` | 检查旧项目是否缺少默认引用，按上方规则处理。若已使用默认引用，核对 CLI 版本和目标应用配置。 |
+| `app_secret_permission_required` | 若返回 `httpStatus: 403`，说明平台拒绝当前账号获取 AppSecret，先核对目标应用及账号权限。旧 CLI 返回该状态但没有 HTTP 状态时，先完成 CLI 版本检查，再重新执行只读预检。 |
 | `configuration_required` | 保留本次范围及新增 AppID。用户已授权部署时加 `--apply`，否则收到[宿主选项或文字确认](#宿主确认与文字回退)后再加。等待确认时说明「确认后将自动补齐部署配置」；执行时报告「正在自动补齐部署配置」。 |
 | `database_configuration_required` | 用户已选择托管数据源，或明确要求查找、申请千岛的 MongoDB 时，立即带 `--database managed-mongodb` 复跑只读预检，沿用本次 AppID 和范围。只读查询直接执行。已选自有数据源时用 `--database external`，沿用既有业务配置。只有数据源仍不明确时才展示选择。 |
 | `managed_database_not_ready` | `NotFound` 时，为当前 AppID 展示「开通生产共享 MongoDB 并部署」，说明将申请共享实例，随后下发凭据，凭据接口可能重置现有密码。授权已涵盖这些动作后，保留本次 AppID、范围和数据源，执行 `--apply --provision-managed-mongodb --initialize-managed-mongodb`。CLI 提交一次开通请求，受理后最多只读等待三分钟，确认同一 AppID 为 `Running` 才继续。若只授权开通，暂不加凭据参数。`Pending` / `Provisioning` 时只读复检，`Failed` 时提示核对实例异常。 |
@@ -381,7 +379,7 @@ rg -n "BACKEND_BASE" <frontendDir> -g '*.js' -g '*.ts' -g '*.vue'
 | `managed_credentials_confirmation_required` | `Running` 只证明实例就绪。平台首次下发凭据与重置密码共用一个写接口，无法从该状态判断是否已有密码。用同一个「补齐配置并部署」动作说明可能重置现有密码、影响正在使用旧密码的服务；授权已涵盖该影响时，直接加 `--apply --initialize-managed-mongodb`，CLI 调用接口并保存，不再询问。 |
 | `managed_credentials_unconfirmed` | 告知「自动配置结果未确认，部署已暂停」。保留结果并停止重复写入。 |
 
-预检已明确缺少的 AppID 可以输入文字。登录、AppID 或平台状态阻塞时先按表处理。`configuration_required` 及表中需要确认 MongoDB 写操作的状态可进入确认，待确认后按表补齐配置。沿用同一目标和范围的现有授权。从开发切换到正式部署时，复用同一项目和 AppID，保留 `appSecret` 的环境变量引用。带变量引用的旧归档提示缺少注入支持时，重新打包再继续。正式 MongoDB 使用 `mongodb.environments.production`，旧版扁平生产连接仍可复用；初次准备生产库时保留开发库配置。正式前端重新构建生产包。只有本次涉及申请生产实例或可能重置密码，且现有授权没有涵盖相应影响时，才确认新增动作。不能根据空配置、AppID 是否新输入或接口错误推断首次开通，也不引导用户复制凭据或手填配置。
+预检已明确缺少的 AppID 可以输入文字。登录、AppID 或平台状态阻塞时先按表处理。`configuration_required` 及表中需要确认 MongoDB 写操作的状态可进入确认，待确认后按表补齐配置。沿用同一目标和范围的现有授权。从开发切换到正式部署时，复用同一项目和 AppID，并保留 `appSecret` 的 `${QDMP_APP_SECRET}` 引用。正式归档在进程启动时解析该引用，预检无需查询应用密钥。带变量引用的旧归档提示缺少注入支持时，重新打包再继续。已有显式凭据继续兼容，缺少该字段的旧项目沿用预检自动补齐。正式 MongoDB 使用 `mongodb.environments.production`，旧版扁平生产连接仍可复用；初次准备生产库时保留开发库配置。正式前端重新构建生产包。只有本次涉及申请生产实例或可能重置密码，且现有授权没有涵盖相应影响时，才确认新增动作。不能根据空配置、AppID 是否新输入或接口错误推断首次开通，也不引导用户复制凭据或手填配置。
 
 #### 宿主确认与文字回退
 

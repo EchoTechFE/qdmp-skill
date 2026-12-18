@@ -50,7 +50,7 @@ helper 导出配置对象：生产优先读取同目录 `.qdmp-runtime-config.js
 
 ## 正式发布与 master 合并
 
-发布前读取 [后端 MCP 与归档上传契约](../references/backend-mcp.md)。后端归档上传和 MCP 调用由 CLI 使用生产开放平台登录 JWT 完成。默认模板在 `qdmp-config.json` 中保留 `${QDMP_APP_SECRET}` 引用，后端启动时读取平台注入的真实值。收到 `auth_required` 时，按[对话登录](./agent-login.md)执行 `qdmp-cli login --agent --env prod`，登录成功后重试原命令。
+发布前读取 [后端 MCP 与归档上传契约](../references/backend-mcp.md)。后端归档上传和 MCP 调用由 CLI 使用生产开放平台登录 JWT 完成。AppSecret 从受保护的项目配置读取，用于后端运行配置。收到 `auth_required` 时，按[对话登录](./agent-login.md)执行 `qdmp-cli login --agent --env prod`，登录成功后重试原命令。
 
 普通前端上传使用 `qdmp-cli upload`。仅上传后端 ZIP 时用 `qdmp-cli backend package --json` 生成归档和 SHA-256，再按[归档上传](../references/backend-mcp.md#归档上传)调用 `qdmp-cli backend upload`。收到 `uploaded=true` 后报告上传结果。正式后端部署使用 `qdmp-cli backend deploy`，继续核对 Pipeline 和运行版本。
 
