@@ -360,7 +360,7 @@ rg -n "BACKEND_BASE" <frontendDir> -g '*.js' -g '*.ts' -g '*.vue'
 
 确定部署目标与范围后，在上传、提审或后端发布前，从项目根目录运行 `qdmp-cli deploy prepare --scope <frontend|backend|fullstack> --json`。首次预检只读。普通前端上传明确传 `--scope frontend`，即使项目也包含后端。生产部署的登录、预检、上传、体验版和提审使用同一个生产 AppID；预检 API 固定为 `https://api.qiandao.com`。按 JSON 的 `status` 分流，只有 `ready` 表示准备完成。对话只展示当前状态、下一步和需要确认的影响，不转发预检原始 JSON、凭据页面链接或手填配置步骤。
 
-新版 CLI 的托管 MongoDB 请求复用生产登录 Bearer，通过 miniapp-biz 代理访问 qdmp-web。状态查询校验应用权限，只返回实例状态。应用的 `OWNER`、`ADMIN`、`COOP` 均可获取缺少的 AppSecret，并在确认相应操作影响后申请开通生产 MongoDB 或下发凭据。开通和凭据操作各有独立的写入口，以当前 CLI 的预检结果和平台鉴权为准。已有连接配置照常复用，空配置不代表实例未开通。
+新版 CLI 的托管 MongoDB 请求复用生产登录 Bearer，通过 miniapp-biz 代理访问 qdmp-web。状态查询校验应用权限，只返回实例状态。应用的 `OWNER`、`ADMIN` 和 `COOP` 均可查询实例状态、获取缺少的 AppSecret。仅 `OWNER` 和 `ADMIN` 可在确认操作影响后通过 CLI 开通生产 MongoDB、初始化或重置生产数据库凭据。开通和凭据操作各有独立的写入口，以当前 CLI 的预检结果和平台鉴权为准。已有连接配置照常复用，空配置不代表实例未开通。
 
 | 预检状态 | 处理 |
 | --- | --- |
@@ -368,7 +368,7 @@ rg -n "BACKEND_BASE" <frontendDir> -g '*.js' -g '*.ts' -g '*.vue'
 | `deployment_session_changed` | 暂停写操作。与用户核对当前账号和原目标 AppID，然后复跑只读预检，按本次账号及其权限确认后续动作。 |
 | `app_id_required` | 展示返回的开放平台和申请链接。用户可申请小程序，审核通过后复制 AppID，也可使用已注册的小程序。用宿主对话框收集 AppID，带 `--app-id <用户提供的值>` 复跑预检。 |
 | `app_unavailable` / `app_not_ready` | 展示目标应用链接和实际状态，引导核对 AppID、审核状态或 EMP 类型。用户完成处理后复检一次。 |
-| `app_permission_required` | 核对 CLI 当前登录账号在目标应用中的角色。若返回 `httpStatus: 403`，说明平台拒绝了本次 MongoDB 凭据请求，先核对平台权限，暂停写操作。 |
+| `app_permission_required` | 暂停写操作，核对 CLI 当前登录账号在目标应用中的角色。返回 `databasePhase` 且无 `httpStatus` 时，CLI 已在本地拦截生产 MongoDB 写操作。返回 `httpStatus: 403` 时，平台拒绝了本次 MongoDB 凭据请求。 |
 | `app_secret_permission_required` | 若返回 `httpStatus: 403`，说明平台拒绝当前账号获取 AppSecret，先核对目标应用及账号权限。旧 CLI 返回该状态但没有 HTTP 状态时，先完成 CLI 版本检查，再重新执行只读预检。 |
 | `configuration_required` | 保留本次范围及新增 AppID。用户已授权部署时加 `--apply`，否则收到[宿主选项或文字确认](#宿主确认与文字回退)后再加。等待确认时说明「确认后将自动补齐部署配置」；执行时报告「正在自动补齐部署配置」。 |
 | `database_configuration_required` | 用户已选择托管数据源，或明确要求查找、申请千岛的 MongoDB 时，立即带 `--database managed-mongodb` 复跑只读预检，沿用本次 AppID 和范围。只读查询直接执行。已选自有数据源时用 `--database external`，沿用既有业务配置。只有数据源仍不明确时才展示选择。 |

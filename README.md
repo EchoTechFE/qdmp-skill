@@ -33,7 +33,7 @@ skills/
 
 ### 已安装旧版的升级与诊断
 
-当前版本 1.1.30 涵盖三个宿主的插件包和四个 Skill。可以用自己的图片[本地预览千岛发帖效果](skills/qdmp-skill/knowledge/bridge-api-guide.md#用自己的图片预览发帖效果)，对比关联 SPU 的呼吸点标签和跳转小程序的按钮标签。
+当前版本 1.1.31 涵盖三个宿主的插件包和四个 Skill。可以用自己的图片[本地预览千岛发帖效果](skills/qdmp-skill/knowledge/bridge-api-guide.md#用自己的图片预览发帖效果)，对比关联 SPU 的呼吸点标签和跳转小程序的按钮标签。
 
 从 v1.1.28 升级时，请同步更新项目中的 [open-post.mjs](skills/qdmp-skill/assets/open-post.mjs) 和发帖草稿。每个图上标签都要填写 `link` 和 `position.centerPointRatio`。关联 SPU 的标签需补回 `https://qiandao.com/spu?id=...`，其中 `id` 与 `relatedId` 一致。未关联 SPU 的标签使用千岛小程序链接。参见[双标签示例](skills/qdmp-skill/knowledge/bridge-api-guide.md#同一张图上配置两种标签)。
 
