@@ -396,9 +396,9 @@ export default TokenManager
 
 前端只把 `qd.login` 返回的登录 code 发送给自己的后端。`appId`、`appSecret` 和固定的 `AUTHORIZATION_CODE` 由后端构造；应用密钥只能从服务端环境或受控配置读取，不能放入前端环境变量、构建产物、请求参数或返回给前端。登录换票响应缺少有效 `data.openId` 时按不完整响应处理，不回退查询其他接口。
 
-登录示例从项目根目录的全局配置文件 `qdmp-config.json` 读取 `appId`、`appSecret`；缺失时按[凭据引导与自动写入](./backend-production.md#凭据引导与自动写入)向用户获取并由 Agent 自动合并写入，保留已有其他配置字段。AppSecret 只由业务后端从该文件对应的受保护配置读取（本地直接读取，正式发布由 CLI 从同一文件注入私有构建副本），不能放入前端环境变量、源码、请求体或响应。前端只把 `qd.login` 返回的授权码发送给已确认实现的业务后端，由后端完成换取 Token 并返回业务所需的用户凭据。`CLIENT_CREDENTIALS` 属于服务端流程，不在前端调用。
+默认模板从根 `qdmp-config.json` 读取 `appId`，保留 `"appSecret": "${QDMP_APP_SECRET}"`。平台在后端运行环境中注入真实密钥，无需向用户索取或写回项目配置。`CLIENT_CREDENTIALS` 属于服务端流程，不在前端调用。
 
-下面的 tokenEndpoint 是本项目已部署的自身后端 `/auth/v1/token` 地址，复用实际配置；它与平台上游由域名区分。默认新模板提供 token 代理和包含 `getOpenId()` 的 auth 模块，从公开 AppID 推导正式后端域名，无需添加 `BACKEND_BASE` 常量；后端使用根目录 `qdmp-config.json` 中的应用凭据，refresh 保留前端直连平台。历史项目先核实接口及会话实现，不能仅凭模板有源码就探测尚未部署的服务。
+下面的 tokenEndpoint 是本项目已部署的自身后端 `/auth/v1/token` 地址，复用实际配置；它与平台上游由域名区分。默认新模板提供 token 代理和包含 `getOpenId()` 的 auth 模块，从公开 AppID 推导正式后端域名，无需添加 `BACKEND_BASE` 常量，refresh 保留前端直连平台。历史项目先核实接口及会话实现，不能仅凭模板有源码就探测尚未部署的服务。
 
 ```javascript
 // 前端 utils/auth.js

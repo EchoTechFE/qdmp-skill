@@ -215,7 +215,7 @@ questions:
 
 用户明确要求“真机调试 / 手机扫码运行”或“上传体验版 / 设置体验版”时，先运行 `node <实际 Skill 目录>/scripts/check-cli.mjs`，再按意图读取 [真机调试](./knowledge/development-guide.md#真机调试) 或 [设置体验版](./knowledge/development-guide.md#设置体验版)。这两类请求是前端操作，不自动部署后端。验证已部署的开发后端时，使用[本次 `deploymentId` 的真机联调步骤](./knowledge/project-workflows.md#开发后端与真机联调)。
 
-当前任务明确面向千岛小程序时，用户单独说「部署」或「发布」即可进入部署流程。先确定项目和范围，核对 CLI 是否支持 `deploy prepare --help`，再按[部署预检与确认](./knowledge/project-workflows.md#部署预检与确认)只读检查登录、AppID、应用权限和配置。AppSecret 通过 CLI 写入受保护的本地配置。已有部署授权时，准备完成后继续执行对应范围。
+当前任务明确面向千岛小程序时，用户单独说「部署」或「发布」即可进入部署流程。先确定项目和范围，核对 CLI 是否支持 `deploy prepare --help`，再按[部署预检与确认](./knowledge/project-workflows.md#部署预检与确认)只读检查登录、AppID、应用权限和配置。后端保留 `qdmp-cli` 默认模板的 `"appSecret": "${QDMP_APP_SECRET}"`，由平台在运行时注入真实值。不要主动获取、索要或写入明文密钥。已有部署授权时，准备完成后继续执行对应范围。
 
 根据用户意图匹配操作：
 

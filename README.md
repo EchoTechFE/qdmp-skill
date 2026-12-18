@@ -212,7 +212,7 @@ qoderclicn plugin marketplace add ./
 
 ### 1. 注册千岛开放平台账号
 
-前往 [千岛开放平台](https://open.qiandao.com) 注册账号并创建小程序，获取 `appId` 和 `appSecret`。
+前往 [千岛开放平台](https://open.qiandao.com) 注册账号并创建小程序，获取 `appId`。后端沿用 `qdmp-cli` 默认模板的 `appSecret` 引用 `${QDMP_APP_SECRET}`，真实密钥由平台在运行时注入。
 
 ### 2. 添加 MCP 服务
 

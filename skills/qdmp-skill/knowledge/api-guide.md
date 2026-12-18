@@ -4,7 +4,7 @@
 
 与 **[SKILL.md](../SKILL.md)** 的关系：
 
-- **Step 0** 从项目根目录受保护的 **`qdmp-config.json`** 读取应用的 `appId` 和 `appSecret`，供业务后端调用 **Auth `/auth/v1/token`**。后端发布使用 CLI 的开放平台登录态，见[后端发布与验收](./backend-production.md)。
+- **Step 0** 默认模板从根 `qdmp-config.json` 读取 `appId`，后端在运行时解析 `${QDMP_APP_SECRET}` 引用，使用平台注入的密钥调用 **Auth `/auth/v1/token`**。后端发布使用 CLI 的开放平台登录态，见[后端发布与验收](./backend-production.md)。
 - Skill 中的 **publish / upload / 回滚** 等操作**不会**自动替你调开放平台业务 API；联调接口属于开发任务，由你在前端或 `backend/` 内发起请求。
 - 用户未明确要求发版、部署时，助手**不得**因「写了 API 调用代码」而自动触发 Skill 里的部署流程（见 SKILL 中「后端服务操作路由」与操作触发约束）。
 
@@ -46,7 +46,7 @@ Swagger 中 Auth 的 `securityDefinitions` 为 `access_token` Header；**换票�
 | 字段        | 说明                                                       |
 | ----------- | ---------------------------------------------------------- |
 | `appId`     | 应用 ID（可与 `qdmp-config.json` 中 `appId` 对应，以平台为准）    |
-| `appSecret` | 应用密钥（与 `qdmp-config.json` 中 `appSecret` 对应，以平台为准） |
+| `appSecret` | 后端在运行时解析得到的应用密钥，不能直接发送 `${QDMP_APP_SECRET}` 字面量 |
 | `code`      | 用户登录授权码；用于 `AUTHORIZATION_CODE`，不用于 `CLIENT_CREDENTIALS` 或手机号码兑换 |
 | `grantType` | `CLIENT_CREDENTIALS` 或 `AUTHORIZATION_CODE`               |
 
