@@ -26,7 +26,7 @@
 
 首次使用时通过 `qdmp-cli work-ticket --help` 核对是否支持 `prepare`、`submit`、`discard`。若 CLI 缺失或版本不支持，保留脱敏摘要并提供[人工反馈入口](https://open.qiandao.com/help)，不尝试旧脚本、直接调用远端工具或自动安装升级。无需项目目录、宿主 MCP 注册或手动配置凭据。
 
-三个命令都从标准输入读取一份 JSON，返回单个 JSON 对象。正文、附件路径和草稿信息不放入命令行参数。命令失败时读取返回的 `error`，未获得有效回执不得报告成功。以下示例仅说明格式。
+各命令都从标准输入读取一份 JSON，返回单个 JSON 对象。正文、附件路径和草稿信息不放入命令行参数。命令失败时读取返回的 `error`，未获得有效回执不得报告成功。以下示例仅说明格式。
 
 ```sh
 qdmp-cli work-ticket prepare --json
@@ -48,11 +48,19 @@ qdmp-cli work-ticket prepare --json
 | 字段 | 取值 |
 | --- | --- |
 | section | 1 平台，2 小程序，3 云开发 |
-| type | 1 常规咨询，2 功能建议，3 Bug 反馈，4 其他 |
+| type | 1 常规咨询，2 功能建议，3 问题反馈，20 其他 |
 | environment.platforms | 1 Web，2 Android，3 iOS，4 HarmonyOS，5 开发者工具，6 WorkSpace。仅填实际发生环境。 |
 | 可选项 | environment.description 最多 500 字。contact 最多 200 字，仅在用户同意提供时填写。纯文字可省略 files。 |
 
+类型 3 仍对应 `WORK_TICKET_TYPE_BUG_REPORT`，开发者正式提交时会自动创建 Issue。其他分类用 20。新版 4 表示应用内投诉，不能从本入口提交，也不能改成其他类型代为提交。来源固定为 Skill，不传 `source`、`submitterType` 或 `handlingScope`。不要因旧 CLI 拒绝 20 就改填 4。只有 MCP 依据开发者模板决定发给旧上游的数值。
+
 `prepare` 不登录、不联网。CLI 在本机临时目录保存私有草稿和压缩副本。读取返回的 `ticket`、`files` 和 `omitted`（`index` 从 0 起对应输入顺序）。向用户展示实际标题、正文、分类、环境、联系方式、最终附件预览和所有省略项。路径、哈希和草稿标识仅用于本机。
+
+### 旧版草稿
+
+- 类型 1、2、3 按原预览和授权继续。遇到旧草稿 `type=4`，先检查是否已提交或结果未知。已提交则引用编号。结果未知时保留原草稿、附件 ID 和请求标识，先到[我的工单](https://open.qiandao.com/help)查单，禁止迁移、自动重试或重新建单。
+- 只在确认草稿来自旧版、原预览明确显示“其他”、用户确认该含义，且 CLI 帮助列出 `migrate` 时，才执行 `qdmp-cli work-ticket migrate --json`。标准输入传 `{"submitRequestId":"原草稿 UUID","confirmedDigest":"原预览摘要","legacyType":"WORK_TICKET_TYPE_OTHER"}`。该命令只在本机迁移为 20，保留原请求标识和附件。重新展示返回的完整预览，取得用户确认后用**新摘要**提交。不能沿用原授权。
+- 来源或含义无法确认时，先让用户核对分类，不能仅凭数值判断。旧 CLI 不支持迁移或 20 时，保留脱敏摘要，提示升级或走人工入口。反馈暂停不影响当前业务。
 
 ## 3. 确认、提交与取消
 
@@ -78,7 +86,9 @@ qdmp-cli work-ticket submit --json
 | LOGIN_REQUIRED / AUTH_REQUIRED | 说明需正式登录。用户愿意继续时，按[Agent 登录](../knowledge/agent-login.md)执行 `qdmp-cli login --agent --env prod`，登录后重试已获准的相同反馈。不要循环要求登录。 |
 | FILE_CHANGED / FILE_UNAVAILABLE / INVALID_FORMAT / CONFIRMATION_REQUIRED / DRAFT_CHANGED | 停止发送。核实最终文件，重新生成预览并确认。 |
 | ATTACHMENT_UNAVAILABLE 或部分上传失败 | 说明已上传数量和缺项。保留草稿，原样重试会复用已有 ID。用户同意更改范围后才可改用现有附件或正文另起草稿。 |
-| SUBMISSION_UNKNOWN、连接中断或提交进程异常退出 | 告知“提交结果待确认”。先到[我的工单](https://open.qiandao.com/help)核对，不能报告失败或立即另提一单。用户同意重试同一内容时，原 submit 输入增加 `"retryUnknown":true`，沿用原键和附件 ID。 |
+| TYPE_REVIEW_REQUIRED / INVALID_TICKET_TYPE | 停止发送，按旧版草稿指引核对。不要把投诉当作“其他”。 |
+| MCP_UPGRADE_REQUIRED / TICKET_TYPE_UNAVAILABLE / UPSTREAM_UNAVAILABLE | 工具或上游模板暂不能确认此类型。保留草稿，待服务升级或恢复后按原授权继续。禁止改填 4 试投。 |
+| SUBMISSION_UNKNOWN、连接中断或提交进程异常退出 | 告知“提交结果待确认”。先到[我的工单](https://open.qiandao.com/help)核对，不能报告失败或立即另提一单。涉及旧版 4 时按上文停止重试。其他类型在用户同意重试同一内容时，原 submit 输入增加 `"retryUnknown":true`，沿用原键和附件 ID。 |
 | LOGIN_CHANGED / DRAFT_MISSING / DRAFT_BUSY | 暂停这次反馈。检查是否换账号、草稿已清理或原请求仍在执行。先核对工单，避免重复或跨账号复用 ID。 |
 | ACCESS_DENIED / UPSTREAM_REJECTED | 如实说明权限或参数问题，停止盲重试。 |
 | MCP_UNAVAILABLE、CLI 缺失、版本不支持或持续异常 | 告知已核实状态并提供脱敏摘要。可到[我的工单](https://open.qiandao.com/help)选择“提交工单”。如果原结果未知，先查单。 |
