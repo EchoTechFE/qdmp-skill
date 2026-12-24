@@ -2,7 +2,15 @@
 
 本流程基础能力要求 qdmp-skill 1.1.4 和 qdmp-cli 0.1.29 或更高兼容稳定版。真机扫码调试和设置体验版要求 qdmp-cli ≥0.1.32，新入口说明包含在 qdmp-skill 1.1.7 中。先正式发布再引导安装；安装失败不能退回 1.0 模板。磁盘更新不会自动替换当前会话已加载的 Skill，更新后重新加载或开启新会话。
 
+## IDE 全局入口
+
+自动更新和手动安装后均运行 SKILL.md 的 ensure 检查。Codex、Claude Code、Qoder 按各自的用户级配置校验。其他 IDE 支持已存在的独立安装目录 `~/.<IDE>/skills/qdmp-skill`、`~/.config/<IDE>/skills/qdmp-skill` 和 `~/.agents/skills/qdmp-skill`，使用 generic。共享目录会影响读取该目录的所有宿主。仅在 IDE 支持此目录时使用。专有插件目录由 IDE 自身安装和切换。
+
+插件版本先核对当前用户级安装及加载内容。重载生效后清理与对应正式版完全一致的旧插件缓存，保留在用、链接、来源不明和有本地修改的目录。旧会话仍持有内存中的指引，需重载或开启新会话。
+
 ## CLI
+
+执行 check-cli.mjs 后若返回 global_command，使用该数组里的绝对路径调用全局版本。此方式不修改终端或其他项目的 PATH。
 
 先记录 node --version、qdmp-cli --version、npm prefix -g 和实际命令路径（macOS/Linux 用 command -v qdmp-cli，Windows 用 where qdmp-cli）。多套 NVM 环境可能各有旧安装，在实际开发环境更新：
 

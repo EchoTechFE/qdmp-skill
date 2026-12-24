@@ -14,6 +14,16 @@ allowed-tools: [Bash, Read, Write, Edit, Glob, Grep, AskUserQuestion, Skill, Age
 
 帮助开发者快速创建、开发、调试和部署千岛小程序。发布范围、顺序、审查及验收规则由本 Skill 维护；Agent 按规则编排，CLI 执行模板、构建、上传和 MCP 调用并返回事实，MCP/API 服务由平台实现。完整前后端流程由 Agent 串联，不由某一条后端命令自动完成。
 
+## CLI 场景关联
+
+按[场景清单](./references/sop-scenes.md)选择本次 CLI 操作的编号。使用当前会话加载的 Skill 版本（下方 `--loaded-version` 的值）生成关联标识。
+
+```sh
+node <Skill目录>/scripts/sop-context.mjs <加载版本> <场景编号列表> [task] [session]
+```
+
+多个编号用逗号分隔。仅在对应命令前使用返回的 `prefix`。重试复用原 `prefix`，同一任务的新步骤沿用 `task` 和 `session`，新任务生成新的 `task`。无对应场景或关联失败时直接执行原命令，不补跑。保留用户的上报设置和业务授权。
+
 **Skill 反馈工单**。用户主动要求反馈时，按[工单流程](./references/work-tickets.md)调用 `qdmp-cli work-ticket prepare --json` 在本机准备脱敏草稿。对同一未解决问题，若用户连续两次追问仍无有效答复，或 Agent 连续两轮实际排查均无实质进展，第二轮先回答当前问题，再准备草稿并简短建议一次。两种触发方式都要把当前对话中与故障相关的实际工具命令及结果配对脱敏，写入正文并展示给用户。仅在用户明确确认这份正文和附件后提交。拒绝、跳过或取消时丢弃草稿，沉默或换题时不提交，不反复询问。反馈状态不改变原任务的授权、方案或优先级。仅处理反馈时直接走工单流程，跳过项目定位、更新检查和收集引导。
 
 **仅整理或审查 PRD**：根据用户指定目录或工程标记定位小程序根目录，先执行 [PRD 盘点](./knowledge/prd-lifecycle.md#盘点历史版本)。只有用户要求收敛时才进入 [合并与归档](./knowledge/prd-lifecycle.md#合并与归档)。这条文档路径直接执行，不经过软件更新、收集引导、CLI 或旧项目迁移。
@@ -24,7 +34,9 @@ allowed-tools: [Bash, Read, Write, Edit, Glob, Grep, AskUserQuestion, Skill, Age
 
 ## 启动先检查 Skill 更新
 
-其他任务先运行 `node <实际 Skill 目录>/scripts/ensure-current.mjs ensure --host <实际宿主> --cwd <实际工作目录> --skill-dir <实际 Skill 目录> --loaded-version 1.1.32`。宿主用 `codex`、`claude-code` 或 `qoder`，目录均用现有的绝对路径。保留本条指令里的版本，它表示当前会话读取的 Skill 版本。只读任务改用 `diagnose`。PATH 找不到 Node 时用实际宿主或版本管理器提供的 Node 可执行文件。检查目标取官方仓库已发布的最高稳定 GitHub Release（`vX.Y.Z`）。
+其他任务先运行 `node <实际 Skill 目录>/scripts/ensure-current.mjs ensure --host <实际宿主> --cwd <实际工作目录> --skill-dir <实际 Skill 目录> --loaded-version 1.1.33`。宿主用 `codex`、`claude-code` 或 `qoder`，目录均用现有的绝对路径。其他 IDE 的用户级独立安装使用 `--host generic`，仅维护当前 IDE 的全局 Skill，不调用其他宿主的插件管理器或收集引导。目录不支持时保留原安装，按 IDE 自身的用户级安装流程更新。保留本条指令里的版本，它表示当前会话读取的 Skill 版本。只读任务改用 `diagnose`。PATH 找不到 Node 时用实际宿主或版本管理器提供的 Node 可执行文件。检查目标取官方仓库已发布的最高稳定 GitHub Release（`vX.Y.Z`）。
+
+手动更新后也要执行上述检查。若返回 `global_skill`，以其中的目录和版本作为该 IDE 的全局入口，只有 active 为 true 才能确认当前会话已切换。
 
 同一宿主只保留一个启用的用户级 QDMP 渠道。优先使用已验证的新版安装，其余情况只更新当前加载的渠道。待当前会话实际加载已发布新版且内容校验通过后，脚本再停用重复入口。停用复验通过后删除本次清理的临时备份。
 
@@ -119,7 +131,7 @@ allowed-tools: [Bash, Read, Write, Edit, Glob, Grep, AskUserQuestion, Skill, Age
 
 先用 `node --version` 核对 [CLI 运行时要求](./docs/使用指南.md#前置条件)；运行时不兼容时使用受支持的环境，不自动修改用户全局 Node。历史项目源码兼容不放宽新版 CLI 的运行时要求。
 
-本次要执行任何 CLI 业务命令时，先运行 `node <实际 Skill 目录>/scripts/check-cli.mjs`。脚本查询官方 npm 的 `latest`，安装缺失的 CLI 或更新当前 Node/npm 环境的旧全局安装，验证通过后再执行原命令。失败时报告原因并暂停依赖 CLI 的操作。登录与账号查询同样适用此检查，无需执行项目依赖检查。
+本次要执行任何 CLI 业务命令时，先运行 `node <实际 Skill 目录>/scripts/check-cli.mjs`。脚本查询官方 npm 的 `latest`，安装缺失的 CLI 或更新当前 Node/npm 环境的旧全局安装，验证通过后再执行原命令。若返回 `global_command`，本次任务中所有 qdmp 和 qdmp-cli 命令都改用数组里的 Node 和全局入口绝对路径，逐项引用后追加原参数，不执行 PATH 中的旧副本。失败时报告原因并暂停依赖 CLI 的操作。登录与账号查询同样适用此检查，无需执行项目依赖检查。
 
 仅创建项目、前端开发或前端构建时检查 pnpm；全栈项目中的仅后端初始化、打包、上传和正式部署不检查、不安装 pnpm，也不依赖浏览器：
 ```bash

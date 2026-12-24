@@ -5,3 +5,5 @@ test
 /test/*
 !/test/prd-inventory.test.mjs
 !/test/open-post.test.mjs
+
+!/test/cli-trajectories.test.mjs
