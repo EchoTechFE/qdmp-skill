@@ -724,6 +724,9 @@ test("successful QDMP update removes old frozen caches and prunes inactive host 
   const f = fixture(t);
   const existing = f.plugin();
   const oldCopy = existing.installedPath;
+  const archive = path.join(f.home, "official-old");
+  fs.cpSync(oldCopy, archive, {recursive:true});
+  f.options.checkout = release => ({root: release.version === "1.1.11" ? archive : f.source});
   const frozen = path.join(f.home, ".qdmp-skill/releases/v1.1.11-aaaaaaaaaaaaaaaa");
   fs.cpSync(oldCopy, frozen, { recursive: true });
   const inUse = path.join(path.dirname(oldCopy), "1.1.10");
@@ -745,3 +748,40 @@ test("successful QDMP update removes old frozen caches and prunes inactive host 
   assert.equal(fs.existsSync(unrelated), true);
   assert.equal(fs.existsSync(f.personal), true);
 });
+
+for (const root of [".agents",".custom-ide",".config/editor"]) {
+  test("generic global Skill updates in place without invoking any host CLI: "+root,async t=>{
+    const f=fixture(t);
+    const skillDir=path.join(f.home,root,"skills/qdmp-skill");
+    fs.cpSync(f.personal,skillDir,{recursive:true});
+    const args={...f.args,host:"generic",skillDir,loadedVersion:"1.1.11"};
+    const first=await ensureCurrent("ensure",args,f.options);
+    assert.equal(first.state,"reload_required");
+    assert.deepEqual(first.global_skill,{directory:skillDir,version:latest.version,active:false});
+    const second=await ensureCurrent("ensure",{...args,loadedVersion:latest.version},f.options);
+    assert.equal(second.global_skill.active,true);
+    assert.equal(second.proceed_monitoring,false);
+    assert.equal(f.calls.length,0);
+    assert.equal(auditInstallation(f.args,f.options).loaded_version,"1.1.11");
+    assert.throws(()=>auditInstallation({...args,skillDir:path.join(f.cwd)},f.options),/user-level/);
+  });
+}
+for (const host of ["claude-code","qoder"]) {
+  test(host+" removes verified obsolete cache only after activation",async t=>{
+    const f=fixture(t,host),old=f.plugin().installedPath;
+    const root=path.join(path.dirname(old),latest.version);
+    fs.cpSync(f.source,root,{recursive:true});
+    f.setRow(row=>({...row,version:latest.version,installedPath:root}));
+    const snapshot=path.join(f.home,"old-release");
+    fs.cpSync(old,snapshot,{recursive:true});
+    f.options.checkout=release=>({root:release.version===latest.version?f.source:snapshot});
+    const args={...f.args,skillDir:path.join(root,"skills/qdmp-skill")};
+    save(path.join(old,"local.txt"),"preserve");
+    await ensureCurrent("ensure",args,f.options);
+    assert.ok(fs.existsSync(old));
+    fs.unlinkSync(path.join(old,"local.txt"));
+    const result=await ensureCurrent("ensure",args,f.options);
+    assert.deepEqual(result.removed_cache,[old]);
+    assert.ok(fs.existsSync(root));
+  });
+}

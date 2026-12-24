@@ -15,7 +15,7 @@ const DISTRIBUTION_PATH = "skills/qdmp-skill/references/telemetry-distribution.j
 const RELEASE_URL = `https://github.com/${REPO}/releases/tag`;
 const RELEASE_HEADING = "## 用户可见更新";
 const STABLE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
-const HOSTS = { codex: ".codex", "claude-code": ".claude", qoder: ".qoder" };
+const HOSTS = { codex: ".codex", "claude-code": ".claude", qoder: ".qoder", generic: ".agents" };
 const SKILLS = ["qdmp-skill", "qdmp-product-rules", "qdmp-design-rules", "qdmp-entry-route"];
 const hash = x => crypto.createHash("sha256").update(x).digest("hex");
 function json(file, fallback = null) { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { if (e.code === "ENOENT") return fallback; throw e; } }
@@ -91,8 +91,20 @@ function version(root) {
   }
   return null;
 }
-function homeConfig(host, options) {
+function homeConfig(host, options, loaded) {
   const env = options.env ?? process.env, home = options.homeDir ?? os.homedir();
+  if (host === "generic") {
+    // Accept a host's existing per-user discovery directory, never infer
+    // one from the project or invoke an unrelated host's plugin manager.
+    const relative = path.relative(fs.realpathSync(home), loaded).split(path.sep);
+    if (!/^\.[a-zA-Z0-9_-]+$/.test(relative[0]) ||
+        !((relative.length === 3) || (relative.length === 4 && relative[0] === ".config" && /^[a-zA-Z0-9_.-]+$/.test(relative[1]))) ||
+        relative.at(-2) !== "skills" || relative.at(-1) !== "qdmp-skill" ||
+        [".codex", ".claude", ".qoder"].includes(relative[0])) {
+      throw new Error("Generic host requires an existing user-level skills/qdmp-skill directory");
+    }
+    return path.dirname(path.dirname(loaded));
+  }
   const config = host === "codex" ? env.CODEX_HOME || path.join(home, HOSTS[host])
     : host === "claude-code" ? env.CLAUDE_CONFIG_DIR || path.join(home, HOSTS[host]) : path.join(home, HOSTS[host]);
   if (!path.isAbsolute(config)) throw new Error("Host configuration root must be an absolute directory");
@@ -126,12 +138,13 @@ export function flowCompatibility(state, release, dir) {
 
 export function auditInstallation(args, options = {}) {
   if (!Object.hasOwn(HOSTS, args.host) || !path.isAbsolute(args.cwd || "") || !path.isAbsolute(args.skillDir || "")) throw new Error("explicit supported host, absolute cwd and actual loaded skill directory required");
-  const cwd = fs.realpathSync(args.cwd), loaded = fs.realpathSync(args.skillDir), config = homeConfig(args.host, options);
+  const cwd = fs.realpathSync(args.cwd), loaded = fs.realpathSync(args.skillDir), config = homeConfig(args.host, options, loaded);
+  if (args.host === "generic" && (path.resolve(args.skillDir) !== loaded || !version(loaded))) throw new Error("Unverified generic Skill location");
   const copies = [], seen = new Set();
   const add = (root, channel) => { if (!seen.has(root)) { seen.add(root); const c = candidate(root, channel); if (c) copies.push(c); } };
   add(path.join(config, "skills/qdmp-skill"), "personal");
   const cache = path.join(config, "plugins/cache", MARKET, "qdmp");
-  if (fs.existsSync(cache)) for (const v of fs.readdirSync(cache)) if (STABLE.test(v)) add(path.join(cache, v, "skills/qdmp-skill"), "plugin_cache");
+  if (args.host !== "generic" && fs.existsSync(cache)) for (const v of fs.readdirSync(cache)) if (STABLE.test(v)) add(path.join(cache, v, "skills/qdmp-skill"), "plugin_cache");
   add(args.skillDir, "loaded_other");
   const release = options.distribution ?? json(path.join(loaded, "references/telemetry-distribution.json"));
   const base = path.join(options.homeDir ?? os.homedir(), ".qdmp-skill/monitor-flows");
@@ -236,6 +249,7 @@ function command(command, args, options, timeout = 15000) {
   return String(r.stdout || "");
 }
 function cli(host, options) {
+  if (host === "generic") return null;
   if (options.hostCommand) return options.hostCommand;
   if (host === "claude-code") return "claude";
   if (host === "qoder") {
@@ -251,6 +265,7 @@ function cli(host, options) {
   ].find(p => fs.existsSync(p)) || "codex";
 }
 function inventory(host, executable, options) {
+  if (host === "generic") return null;
   const args = ["plugin", "list", ...(host === "codex" ? ["--marketplace", MARKET] : []), "--json"];
   const raw = command(executable, args, options), data = typeof raw === "string" ? JSON.parse(raw) : raw;
   const rows = Array.isArray(data) ? data : data.installed ?? data.plugins;
@@ -278,6 +293,7 @@ function sourceFor(row, audit) {
   return { source: record?.source?.repo || record?.source?.url || record?.source?.path, pinned: record?.source?.ref };
 }
 function marketplaceSnapshot(audit, options) {
+  if (audit.host === "generic") return null;
   let root;
   if (audit.host === "codex") {
     const raw = command(cli(audit.host, options), ["plugin", "marketplace", "list", "--json"], options);
@@ -375,8 +391,19 @@ function pruneOlderQdmpCaches(audit, latest, plugin, options) {
       if (path.dirname(resolved) !== fs.realpathSync(root) || resolved === plugin.root
         || audit.loaded_skill === resolved || audit.loaded_skill.startsWith(resolved + path.sep)) continue;
       if (fs.existsSync(path.join(resolved, ".in_use"))) continue;
-      const manifest = json(path.join(resolved, ".codex-plugin", "plugin.json"));
+      const meta = root === frozen || audit.host === "codex" ? ".codex-plugin"
+        : audit.host === "qoder" ? ".qoder-plugin" : ".claude-plugin";
+      const manifest = json(path.join(resolved, meta, "plugin.json"));
       if (manifest?.name !== "qdmp" || manifest.version !== old) continue;
+      if (root === hostCache) {
+        let snapshot;
+        try {
+          snapshot = checkout({ version: old, tag: "v" + old }, options);
+          if (packageDigest(resolved) !== packageDigest(snapshot.root) ||
+              fs.existsSync(path.join(resolved, ".in_use"))) continue;
+        } catch { continue; }
+        finally { snapshot?.cleanup?.(); }
+      }
       try { fs.rmSync(candidate, { recursive: true }); removed.push(candidate); }
       catch { /* Windows can retain an open handle on the old cache. */ }
     }
@@ -385,7 +412,9 @@ function pruneOlderQdmpCaches(audit, latest, plugin, options) {
     prune(frozen, /^v(\d+\.\d+\.\d+)-[a-f0-9]{16}$/, latest.version);
   }
   // A host cache may still serve the old Skill while a reload is pending.
-  if (audit.host === "codex" && plugin.state === "current" && audit.loaded_version === latest.version && options.loadedVerified) {
+  if (plugin.state === "current" && plugin.content_verified && audit.loaded_version === latest.version &&
+      options.loadedVerified && path.join(plugin.root, "skills/qdmp-skill") === audit.loaded_skill &&
+      fs.realpathSync(hostCache) === hostCache && path.dirname(plugin.root) === hostCache) {
     prune(hostCache, /^(\d+\.\d+\.\d+)$/, plugin.version);
   }
   return removed;
@@ -710,10 +739,10 @@ export async function ensureCurrent(mode, args, options = {}) {
         if (loadedMismatch) result.loaded_diagnostic = "The actually loaded Skill differs from the published version. Preserve the copy and repair its original installation; do not run its onboarding.";
       } catch (error) { loadedMismatch = true; result.loaded_diagnostic = error.message; }
     }
-    if (channel === "plugin_cache" || row === null) {
+    if ((channel === "plugin_cache" || (row === null && ["updated","current"].includes(result.personal_update.state))) && !loadedMismatch) {
       try {
         result.removed_cache = pruneOlderQdmpCaches(fresh, latest, result.plugin_update,
-          { ...options, loadedVerified: result.loaded_content_verified === true });
+          { ...opts, loadedVerified: result.loaded_content_verified === true });
       } catch (error) { result.cache_cleanup_error = error.message; }
     }
     const pluginAlreadyUpdated = loadedStale && channel === "plugin_cache" && result.plugin_update.content_verified === true;
@@ -727,7 +756,7 @@ export async function ensureCurrent(mode, args, options = {}) {
       try { verified = check(); return verified; }
       finally { if (!verified) keeperUnverified = true; }
     };
-    if (args.loadedVersion === latest.version && result.loaded_content_verified && !blocked && !reloadRequired && channel !== "loaded_other") {
+    if (audit.host !== "generic" && args.loadedVersion === latest.version && result.loaded_content_verified && !blocked && !reloadRequired && channel !== "loaded_other") {
       const verifyMain = () => directoryDigest(fresh.loaded_skill) === directoryDigest(
         path.join(updateOptions.checkout().root, "skills/qdmp-skill"));
       try {
@@ -754,6 +783,16 @@ export async function ensureCurrent(mode, args, options = {}) {
         : reloadRequired ? "The selected installation is updated. Reload the host before using the new Skill."
         : latest.distribution_error ? "The Skill release is verified, but the Telemetry pin is unavailable. Continue business work and existing authorized collection; skip new Telemetry onboarding."
         : "Use current compatible flows only; retain old consent evidence without replay." };
+    if (!blocked && !keeperUnverified && channel !== "loaded_other") {
+      const root = channel === "personal" ? path.join(fresh.config, "skills/qdmp-skill")
+        : result.plugin_update.root && path.join(result.plugin_update.root, "skills/qdmp-skill");
+      if (root && version(root) === latest.version &&
+          directoryDigest(root) === directoryDigest(path.join(updateOptions.checkout().root, "skills/qdmp-skill"))) {
+        outcome.global_skill = { directory: root, version: latest.version,
+          active: !reloadRequired && args.loadedVersion === latest.version && root === fresh.loaded_skill };
+      }
+    }
+    if (audit.host === "generic") outcome.proceed_monitoring = false;
     if (reloadRequired) return noticeOnce(outcome, fresh, args, options, "reload_required", target);
     if (loadedCurrent === -1) return noticeOnce(outcome, fresh, args, options, "available", target);
     const cleanupNotice = result.channel_cleanup
