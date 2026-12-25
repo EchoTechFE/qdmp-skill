@@ -1,4 +1,4 @@
-# QDMP Skill v1.1.33
+# QDMP Skill v1.1.34
 
 ## 用户可见更新
 

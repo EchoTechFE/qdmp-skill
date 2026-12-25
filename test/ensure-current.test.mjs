@@ -785,3 +785,61 @@ for (const host of ["claude-code","qoder"]) {
     assert.ok(fs.existsSync(root));
   });
 }
+
+test("personal and plugin stages leave notification markers and diagnostics independent", async t => {
+  for (const plugin of [false, true]) {
+    const f = fixture(t);
+    const args = { ...(plugin ? pluginArgs(f) : f.args), loadedVersion: "1.1.11" };
+    const stages = [];
+    const options = { ...f.options, progress: stage => stages.push(stage) };
+    await ensureCurrent("diagnose", args, options);
+    assert.deepEqual(stages, []);
+    const first = await ensureCurrent("ensure", args, options);
+    assert.equal(first.update_notice.kind, "reload_required");
+    assert.deepEqual(stages.slice(0,5), ["inventory","download","verify",plugin ? "plugin" : "personal","confirm"]);
+    stages.length = 0;
+    if (!plugin) {
+      const again = await ensureCurrent("ensure", args, options);
+      assert.equal(again.update_notice, undefined);
+      assert.deepEqual(stages, []);
+    }
+  }
+});
+
+test("progress timer survives synchronous waits and does not relay arbitrary text", () => {
+  const url = new URL("../skills/qdmp-skill/scripts/update-progress.mjs", import.meta.url);
+  const code = `
+    import { withProgress } from '${url.href}';
+    const result = await withProgress(progress => {
+      progress("download","1.2.3");
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,5600);
+      progress("private-argument");
+      progress("personal","private-version");
+      return {state:"manual_required"};
+    });
+    console.log(JSON.stringify(result));
+  `;
+  const run = spawnSync(process.execPath, ["--input-type=module", "-e", code], {encoding:"utf8",timeout:12000});
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(JSON.parse(run.stdout), {state:"manual_required"});
+  assert.match(run.stderr, /下载发布包 1\.2\.3.*已用 [56] 秒/);
+  assert.match(run.stderr, /正在备份并安装 Skill/);
+  assert.match(run.stderr, /需要人工检查/);
+  assert.doesNotMatch(run.stderr, /private|校验通过|已就绪/);
+});
+
+test("a fast check emits no progress and a rejected check never reports success", () => {
+  const url = new URL("../skills/qdmp-skill/scripts/update-progress.mjs", import.meta.url);
+  const code = `
+    import { withProgress } from '${url.href}';
+    await withProgress(() => ({state:"current"}));
+    await withProgress(progress => {
+      progress("plugin","1.2.3");
+      throw new Error("private-diagnostic");
+    }).catch(()=>{});
+  `;
+  const run = spawnSync(process.execPath, ["--input-type=module", "-e", code], {encoding:"utf8",timeout:10000});
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stderr, /检查未完成/);
+  assert.doesNotMatch(run.stderr, /检查完成|private-diagnostic|已就绪/);
+});

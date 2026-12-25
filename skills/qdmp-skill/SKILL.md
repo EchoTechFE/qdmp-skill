@@ -34,7 +34,9 @@ node <Skill目录>/scripts/sop-context.mjs <加载版本> <场景编号列表> [
 
 ## 启动先检查 Skill 更新
 
-其他任务先运行 `node <实际 Skill 目录>/scripts/ensure-current.mjs ensure --host <实际宿主> --cwd <实际工作目录> --skill-dir <实际 Skill 目录> --loaded-version 1.1.33`。宿主用 `codex`、`claude-code` 或 `qoder`，目录均用现有的绝对路径。其他 IDE 的用户级独立安装使用 `--host generic`，仅维护当前 IDE 的全局 Skill，不调用其他宿主的插件管理器或收集引导。目录不支持时保留原安装，按 IDE 自身的用户级安装流程更新。保留本条指令里的版本，它表示当前会话读取的 Skill 版本。只读任务改用 `diagnose`。PATH 找不到 Node 时用实际宿主或版本管理器提供的 Node 可执行文件。检查目标取官方仓库已发布的最高稳定 GitHub Release（`vX.Y.Z`）。
+Skill 自身更新在主会话前台执行，保留 stderr 进度。若宿主缓冲终端输出，检查前告知用户，等待期间同步实际阶段和耗时。进度行只反映执行过程，是否需要重新加载、切换渠道或展示更新摘要，以返回的 `update_notice` 为准。
+
+其他任务先运行 `node <实际 Skill 目录>/scripts/ensure-current.mjs ensure --host <实际宿主> --cwd <实际工作目录> --skill-dir <实际 Skill 目录> --loaded-version 1.1.34`。宿主用 `codex`、`claude-code` 或 `qoder`，目录均用现有的绝对路径。其他 IDE 的用户级独立安装使用 `--host generic`，仅维护当前 IDE 的全局 Skill，不调用其他宿主的插件管理器或收集引导。目录不支持时保留原安装，按 IDE 自身的用户级安装流程更新。保留本条指令里的版本，它表示当前会话读取的 Skill 版本。只读任务改用 `diagnose`。PATH 找不到 Node 时用实际宿主或版本管理器提供的 Node 可执行文件。检查目标取官方仓库已发布的最高稳定 GitHub Release（`vX.Y.Z`）。
 
 手动更新后也要执行上述检查。若返回 `global_skill`，以其中的目录和版本作为该 IDE 的全局入口，只有 active 为 true 才能确认当前会话已切换。
 
@@ -130,6 +132,8 @@ node <Skill目录>/scripts/sop-context.mjs <加载版本> <场景编号列表> [
 完成启动时的收集状态检查后，在执行开发业务操作前，必须先确认开发环境就绪：
 
 先用 `node --version` 核对 [CLI 运行时要求](./docs/使用指南.md#前置条件)；运行时不兼容时使用受支持的环境，不自动修改用户全局 Node。历史项目源码兼容不放宽新版 CLI 的运行时要求。
+
+CLI 更新由主会话在前台终端运行，保留 stderr 进度，不交给子 Agent 或静默后台任务。若宿主只在命令结束时展示输出，开始前先告知用户正在检查 CLI，长时间等待时同步已收到的阶段和耗时。
 
 本次要执行任何 CLI 业务命令时，先运行 `node <实际 Skill 目录>/scripts/check-cli.mjs`。脚本查询官方 npm 的 `latest`，安装缺失的 CLI 或更新当前 Node/npm 环境的旧全局安装，验证通过后再执行原命令。若返回 `global_command`，本次任务中所有 qdmp 和 qdmp-cli 命令都改用数组里的 Node 和全局入口绝对路径，逐项引用后追加原参数，不执行 PATH 中的旧副本。失败时报告原因并暂停依赖 CLI 的操作。登录与账号查询同样适用此检查，无需执行项目依赖检查。
 

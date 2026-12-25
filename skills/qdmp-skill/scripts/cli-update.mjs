@@ -1,5 +1,6 @@
 // Kept in sync with qdmp-cli/utils/cliUpdate.mjs for bootstrapping older CLIs.
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -9,18 +10,30 @@ const registry = "https://registry.npmjs.org/";
 const packageSpec = "qdmp-cli@latest";
 const stable = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
-function npm(args, timeout) {
+const execute = promisify(execFile);
+
+async function npm(args, timeout) {
   const bin = path.dirname(process.execPath);
   const windows = process.platform === "win32";
   const executable = windows ? process.execPath : path.join(bin, "npm");
   const entry = windows ? path.join(bin, "node_modules/npm/bin/npm-cli.js") : real(executable);
   const javascript = entry?.endsWith(".js");
-  return execFileSync(javascript ? process.execPath : executable, [...(javascript ? [entry] : []), ...args], {
+  const pending = execute(javascript ? process.execPath : executable, [...(javascript ? [entry] : []), ...args], {
     cwd: os.tmpdir(),
     encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
+    windowsHide: true,
     timeout,
-  }).trim();
+  });
+  pending.child.stdin?.end();
+  try {
+    const { stdout } = await pending;
+    return stdout.trim();
+  } catch (error) {
+    // execFile errors can include arbitrary registry text or local paths.
+    const reason = error.killed ? "超时或被中断" :
+      /^(?:E[A-Z0-9_]{1,32}|[0-9]{1,3})$/.test(error.code) ? error.code : "执行异常";
+    throw new Error(`npm ${args[0]} 失败（${reason}）`);
+  }
 }
 
 function real(file) {
@@ -103,8 +116,41 @@ export function cleanGlobalCliCache(version, runningRoot) {
   return [];
 }
 
-export function ensureLatestCli({ runningRoot, runNpm = npm } = {}) {
-  const globalRoot = runNpm(["root", "--global"], 10_000);
+// Codex captures pipes as well as terminals. Use plain stderr lines, never
+// terminal cursor controls, npm output, or progress on the JSON channel.
+export async function ensureLatestCli({ runningRoot, runNpm = npm, progress = console.error } = {}) {
+  const start = performance.now();
+  let stage = "正在检查全局安装";
+  let visible = false;
+  let timer;
+  const show = () => {
+    clearTimeout(timer);
+    visible = true;
+    const seconds = Math.floor((performance.now() - start) / 1000);
+    progress(`[qdmp-cli] ${stage}（已用 ${seconds} 秒）`);
+    timer = setTimeout(show, 5000);
+  };
+  const change = (message, immediate = false) => {
+    stage = message;
+    if (visible || immediate) show();
+  };
+  // Keep fast no-op checks quiet. Show installs immediately, even on a pipe.
+  timer = setTimeout(show, 1000);
+  try {
+    const result = await update(runningRoot, runNpm, change);
+    if (visible) {
+      if (result.state === "updated") progress(`[qdmp-cli] 已更新至 ${result.version}，校验通过`);
+      else if (result.state === "current") progress(`[qdmp-cli] ${result.version} 已是最新版本`);
+      else progress("[qdmp-cli] 当前入口不属于全局安装，跳过更新");
+    }
+    return result;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function update(runningRoot, runNpm, change) {
+  const globalRoot = await runNpm(["root", "--global"], 10_000);
   if (!path.isAbsolute(globalRoot)) throw new Error("无法确定 npm 全局安装目录");
   const root = path.join(globalRoot, "qdmp-cli");
   const entry = path.join(root, "index.js");
@@ -119,11 +165,14 @@ export function ensureLatestCli({ runningRoot, runNpm = npm } = {}) {
   }
 
   const online = [`--registry=${registry}`, "--prefer-online", "--offline=false", "--fetch-retries=0", "--fetch-timeout=15000"];
-  const getLatest = () => {
+  const getLatest = async () => {
     // A fresh cache prevents npm from falling back to stale registry metadata.
     const cache = fs.mkdtempSync(path.join(os.tmpdir(), "qdmp-cli-latest-"));
     try {
-      const value = JSON.parse(runNpm(["view", packageSpec, "version", "--json", ...online, `--cache=${cache}`], 20_000));
+      const raw = await runNpm(["view", packageSpec, "version", "--json", ...online, `--cache=${cache}`], 20_000);
+      let value;
+      try { value = JSON.parse(raw); }
+      catch { throw new Error("npm latest 未返回有效的 JSON"); }
       const version = Array.isArray(value) && value.length === 1 ? value[0] : value;
       if (typeof version !== "string" || !stable.test(version)) throw new Error("npm latest 未返回有效的正式版本");
       return version;
@@ -135,7 +184,8 @@ export function ensureLatestCli({ runningRoot, runNpm = npm } = {}) {
   const locked = () => new Error(`qdmp-cli 更新锁已存在，请等待其他更新完成。若上次更新异常退出，请确认后移除 ${lock}`);
   if (fs.existsSync(lock)) throw locked();
   const before = installedVersion(root);
-  const latest = getLatest();
+  change("正在查询 npm 最新版本");
+  const latest = await getLatest();
   if (before === latest) {
     if (fs.existsSync(lock)) throw locked();
     if (!fs.existsSync(entry)) throw new Error("qdmp-cli 安装缺少入口，请重新安装 qdmp-cli@latest");
@@ -151,10 +201,13 @@ export function ensureLatestCli({ runningRoot, runNpm = npm } = {}) {
   try {
     const current = installedVersion(root);
     if (current !== latest) {
-      runNpm(["install", "--global", packageSpec, "--include=optional", "--engine-strict", ...online], 180_000);
+      const action = current && stable.test(current) ? `正在更新 ${current} → ${latest}` : `正在安装 ${latest}`;
+      change(action, true);
+      await runNpm(["install", "--global", packageSpec, "--include=optional", "--engine-strict", ...online], 180_000);
     }
     const version = installedVersion(root);
-    const published = getLatest();
+    change("正在校验全局入口和 npm 最新版本", true);
+    const published = await getLatest();
     if (version !== published || !fs.existsSync(entry)) {
       throw new Error("更新后的 qdmp-cli 未达到 npm latest，请重试");
     }

@@ -357,6 +357,7 @@ function updatePlugin(row, audit, latest, options, checkOnly = false) {
     const action = /\bupdate\b/.test(help) ? "update" : /\badd\b/.test(help) ? "add" : null;
     if (!action) return { state: "manual_required", reason: "plugin_update_not_supported" };
     if (attempts[key]) return { state: "manual_required", reason: "previous_update_attempt_requires_readback", previous: attempts[key] };
+    options.progress?.("plugin", latest.version);
     const frozen = frozenSnapshot(staged, latest, options);
     const backup = backupRoot(options); fs.cpSync(root, path.join(backup, "qdmp-plugin"), { recursive: true });
     attempts[key] = { started_at: new Date().toISOString(), backup, state: "started" };
@@ -365,6 +366,7 @@ function updatePlugin(row, audit, latest, options, checkOnly = false) {
       command(executable, ["plugin", "marketplace", "upgrade", MARKET], options, 60000);
       // Per-command override only; leave the user's official tracking source intact.
       command(executable, ["plugin", action, PLUGIN, "-c", `marketplaces.${MARKET}.source_type="local"`, "-c", `marketplaces.${MARKET}.source=${JSON.stringify(frozen)}`], options, 60000);
+      options.progress?.("confirm");
       const after = inventory(audit.host, executable, options);
       if (!after || compare(after.version, pluginVersion) !== 0) throw new Error("Plugin command returned without the exact published version; inspect live installation, do not retry blindly");
       const manifest = json(path.join(pluginRoot(after, audit), audit.host === "codex" ? ".codex-plugin" : audit.host === "qoder" ? ".qoder-plugin" : ".claude-plugin", "plugin.json"));
@@ -576,6 +578,7 @@ function updatePersonal(audit, latest, options) {
       if (!same) installs.push({ name, target });
     }
     if (!installs.length) return { state: "current", version: main.version || latest.version, preserved, content_verified: preserved.length === 0 };
+    options.progress?.("personal", latest.version);
     const backup = backupRoot(options), id = crypto.randomUUID();
     const journalFile = path.join(options.homeDir ?? os.homedir(), ".qdmp-skill/personal-update.json");
     const recovery = path.join(options.homeDir ?? os.homedir(), ".qdmp-skill/maintenance/recover-update.mjs");
@@ -639,6 +642,7 @@ export async function ensureCurrent(mode, args, options = {}) {
     url: `${RELEASE_URL}/${latest.tag}`, highlights: latest.highlights ?? [] };
   if (latest.distribution_error) result.telemetry_pin_error = latest.distribution_error;
   if (latest.distribution) result.flows = auditInstallation(args, { ...options, distribution: latest.distribution }).flows;
+  if (mode === "ensure") options.progress?.("inventory");
   const opts = { ...options, cwd: audit.cwd };
   let row;
   try { row = inventory(audit.host, cli(audit.host, opts), opts); result.plugin = row ? { version: row.version, enabled: row.enabled, scope: row.scope, source: sourceFor(row, audit).source } : { state: "not_installed" }; }
@@ -670,7 +674,12 @@ export async function ensureCurrent(mode, args, options = {}) {
   const updateOptions = { ...opts, originalOptions: opts, checkout: () => {
     if (stageError) throw stageError;
     try {
-      if (!staged) { staged = checkout(latest, opts); pluginVersion = validateRelease(staged.root, latest); }
+      if (!staged) {
+        options.progress?.("download", compare(audit.loaded_version, latest.version) === -1 ? latest.version : undefined);
+        staged = checkout(latest, opts);
+        options.progress?.("verify");
+        pluginVersion = validateRelease(staged.root, latest);
+      }
       return { root: staged.root, pluginVersion };
     }
     catch (error) { stageError = error; throw error; }
@@ -728,6 +737,7 @@ export async function ensureCurrent(mode, args, options = {}) {
     } else if (channel === "plugin_cache") {
       result.plugin_update = !pluginAtTarget || pluginAtTarget.state === "update_required" ? runPlugin() : pluginAtTarget;
     }
+    if (result.personal_update.state === "updated") options.progress?.("confirm");
     for (const key of ["personal_update", "plugin_update"]) if (result[key].state === "updated") result.changes.push(key);
 
     let loadedMismatch = false;
@@ -741,6 +751,7 @@ export async function ensureCurrent(mode, args, options = {}) {
     }
     if ((channel === "plugin_cache" || (row === null && ["updated","current"].includes(result.personal_update.state))) && !loadedMismatch) {
       try {
+        options.progress?.("cleanup");
         result.removed_cache = pruneOlderQdmpCaches(fresh, latest, result.plugin_update,
           { ...opts, loadedVerified: result.loaded_content_verified === true });
       } catch (error) { result.cache_cleanup_error = error.message; }
@@ -810,7 +821,9 @@ export async function main(argv) {
     if (!key || !value || value.startsWith("--") || Object.hasOwn(args, key) || Object.hasOwn(options, key)) throw new Error("unknown, duplicate or missing argument");
     (key === "hostCommand" ? options : args)[key] = value;
   }
-  return ensureCurrent(mode, args, options);
+  if (mode !== "ensure") return ensureCurrent(mode, args, options);
+  const { withProgress } = await import("./update-progress.mjs");
+  return withProgress(progress => ensureCurrent(mode, args, { ...options, progress }));
 }
 if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2))
   .then(r => console.log(JSON.stringify(r, null, 2))).catch(e => { console.error(JSON.stringify({ error: e.message })); process.exitCode = 1; });
