@@ -1,7 +1,7 @@
 import { ensureLatestCli, globalCommandsSelected } from "./cli-update.mjs";
 
 try {
-  const { state, version, entry } = ensureLatestCli();
+  const { state, version, entry } = await ensureLatestCli();
   if (!globalCommandsSelected(entry)) {
     console.log(JSON.stringify({ state, version, global_command: [process.execPath, entry] }));
   } else if (state === "updated") console.log(`qdmp-cli 已更新至 ${version}`);
