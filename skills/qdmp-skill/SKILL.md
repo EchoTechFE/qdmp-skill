@@ -16,7 +16,7 @@ allowed-tools: [Bash, Read, Write, Edit, Glob, Grep, AskUserQuestion, Skill, Age
 
 ## 小游戏分流
 
-用户开发千岛小游戏或工程 loader 为 EMG 时，使用 qdmp-game-skill 的选型、构建与验收流程。保留 EMG 身份和 game 入口，跳过下文针对普通小程序的 EMP 迁移。需要后端、OSS 或平台授权时，仅复用对应的服务流程。
+用户开发千岛小游戏、提供微信小游戏工程（compileType 为 game 或包含 game.json 和 game.js / game.ts）或工程 loader 为 EMG 时，使用 qdmp-game-skill 的选型、构建与验收流程。微信小游戏先执行 qdmp game inspect，按导入指南导出独立工程，禁止以微信 AppID 直接部署。保留 EMG 身份和 game 入口，跳过下文针对普通小程序的 EMP 迁移。涉及小游戏体验版、扫码复测或补码时，按 qdmp-game-skill 的 `references/experience.md` 选择只读查询、切换已有版本或上传新版本。需要后端、OSS 或平台授权时，仅复用对应的服务流程。
 
 ## CLI 场景关联
 
