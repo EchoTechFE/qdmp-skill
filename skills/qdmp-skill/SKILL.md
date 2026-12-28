@@ -14,6 +14,10 @@ allowed-tools: [Bash, Read, Write, Edit, Glob, Grep, AskUserQuestion, Skill, Age
 
 帮助开发者快速创建、开发、调试和部署千岛小程序。发布范围、顺序、审查及验收规则由本 Skill 维护；Agent 按规则编排，CLI 执行模板、构建、上传和 MCP 调用并返回事实，MCP/API 服务由平台实现。完整前后端流程由 Agent 串联，不由某一条后端命令自动完成。
 
+## 小游戏分流
+
+用户开发千岛小游戏或工程 loader 为 EMG 时，使用 qdmp-game-skill 的选型、构建与验收流程。保留 EMG 身份和 game 入口，跳过下文针对普通小程序的 EMP 迁移。需要后端、OSS 或平台授权时，仅复用对应的服务流程。
+
 ## CLI 场景关联
 
 按[场景清单](./references/sop-scenes.md)选择本次 CLI 操作的编号。使用当前会话加载的 Skill 版本（下方 `--loaded-version` 的值）生成关联标识。
