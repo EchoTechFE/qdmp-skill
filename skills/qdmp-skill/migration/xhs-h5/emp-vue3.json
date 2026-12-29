@@ -88,9 +88,5 @@
       ""
     ]
   },
-  "isolatedCacheKeys": [
-    "field-card.draft",
-    "field-card.acceptance.delete",
-    "field-card.acceptance.keep"
-  ]
+  "isolatedCacheKeys": []
 }

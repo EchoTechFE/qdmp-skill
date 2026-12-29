@@ -42,6 +42,8 @@ flowchart LR
 | `qdmp-api-rules` | 提供已公开的 41 条 API 数据与阻塞状态。MVP 直接读取已核定摘要的 JSON。 | 维护两端 API 契约和转换规则。后续签名 canary 替换的是 CLI 的取包环节，迁移编排和事件/UI 映射沿用同一入口。 |
 
 
+通用配置的 `isolatedCacheKeys` 默认为空，禁止直接清空未知缓存。只有核对应用使用的全部独立缓存键后，才在本次迁移的配置副本中显式填写。
+
 ## 场景、API 和事件识别
 
 扫描从本地 HTML 入口、关联脚本和本地静态导入取证。只有入口可达的小红书 SDK 调用才把项目分类为 `xhs-api-evidence`。通过 AST 解析 `window.xhs`、别名、解构与静态成员。报告保留源文件位置、规则版本、入参键和可静态确认的回包读取字段。动态成员和外部脚本保留诊断，扫描期间只读取源码。
@@ -70,21 +72,7 @@ EMP 生成页使用可缩放容器、输入宽度限制、长文本换行和系�
 
 验收拆成窗口尺寸、系统安全区、横竖屏、键盘与字号、Bridge 可用性五类。窗口策略测试覆盖 320–844 px，Android、iOS、Harmony 和平板的真实布局与效果仍按 App、SDK 和设备版本分别记录。 [机型与逐项验收](coverage.md)
 
-`fixtures/field-card-dom/` 保存「散步观察卡」的无迁移标记 HTML 和浏览器事件绑定。复制 `fixtures/field-card/` 的 `style.css` 与 `workflow.js`，再加入这两份文件即可形成完整回归输入。`fixtures/vanilla-draft/` 是普通 HTML＋JS，直接绑定 DOM 事件。
-
-## 测试项目自动验收
-
-`fixtures/acceptance/api-cases.json` 固定本期 41 项 API 的预期分类。运行同目录的 `run.mjs` 会按测试项目实际的 HTML、DOM 监听及 JS 生成目录版、ZIP 版和普通草稿页，对比扫描与生成结果，并驱动生成的业务代码验证宿主替身上的行为。
-
-```sh
-node fixtures/acceptance/run.mjs \
-  --cli /path/to/qdmp-cli-worktree \
-  --template /path/to/qdmp-taro-template \
-  --output /path/to/new-acceptance-directory \
-  --build
-```
-
-从当前迁移目录执行。在线模式读取固定摘要 CDN 规则，加入 `--rules <已核对原始规则文件>` 可离线重放。需要复用模板依赖时传 `--frontend-deps <node_modules>`，验收程序会先比较对应锁文件。自动化结果写入 `automated-coverage.json`，逐项记录 API、H5 事件和拦截证据。其中 `pendingCoverage` 记录对照场景、自动断言和真机状态。真实宿主效果见[验收报告](coverage.md)。
+迁移验收工程与执行脚本仅供开发者在源码仓库的 `tools/xhs-h5` 使用。交付给用户的 Skill 只包含迁移指引与规则。
 
 ## 双端测试源码
 

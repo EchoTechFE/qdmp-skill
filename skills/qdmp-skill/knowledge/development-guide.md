@@ -834,6 +834,8 @@ qdmp-cli debug --host 192.168.1.20 --port 9000
 
 Agent 使用 `qdmp-cli debug --json` 读取 NDJSON；需要对话内展示图片时加 `--qr-output <新的绝对PNG路径>`，确保父目录存在且文件不存在。收到 `ready` 后立即展示 `deepLink` 和实际 `qrImagePath`（或宿主支持的 `qrDataUrl`），保持后台进程运行并读取 `device-connected`、`device-info`、`log`、`device-disconnected`、`error`、`stopped` 事件。不要等待长期进程结束才展示二维码；`ready` 只说明服务就绪，不能当作手机已运行成功。JSON 模式不会交互登录；明确缺少登录态时，按 [Agent 对话登录](./agent-login.md) 执行 `qdmp-cli login --agent --env <prod|dev>`，完成后重试原命令。登录和操作必须使用同一环境；默认 `prod` 使用根主配置的 `appId`，显式 `--env dev` 使用目标环境的 `devAppId`。设置体验版也遵循这一环境与登录规则。
 
+EMP 调试 ZIP 达到或超过 6 MiB 时，随二维码转述 `ready` 中的体积和占比，保持服务运行。默认构建和 `--no-build` 的处理相同。上传前再按[包体检查与优化](./package-size.md)检查版本包。
+
 #### 真机扫码排障
 
 - **显示「本地预览需要真实的 appid」**。核对预览链接查询参数中的 `appId`、`ready.appId` 和本次调试环境的项目 AppID。手机可能在下载前校验链接里的 ID。链接缺失时使用能生成带 `appId` 的 `qdmp-cli debug` 重新出码。

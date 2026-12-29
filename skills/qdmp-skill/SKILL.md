@@ -14,6 +14,10 @@ allowed-tools: [Bash, Read, Write, Edit, Glob, Grep, AskUserQuestion, Skill, Age
 
 帮助开发者快速创建、开发、调试和部署千岛小程序。发布范围、顺序、审查及验收规则由本 Skill 维护；Agent 按规则编排，CLI 执行模板、构建、上传和 MCP 调用并返回事实，MCP/API 服务由平台实现。完整前后端流程由 Agent 串联，不由某一条后端命令自动完成。
 
+## 小游戏分流
+
+用户开发千岛小游戏、提供微信小游戏工程（compileType 为 game 或包含 game.json 和 game.js / game.ts）或工程 loader 为 EMG 时，使用 qdmp-game-skill 的选型、构建与验收流程。微信小游戏先执行 qdmp game inspect，按导入指南导出独立工程，禁止以微信 AppID 直接部署。保留 EMG 身份和 game 入口，跳过下文针对普通小程序的 EMP 迁移。涉及小游戏体验版、扫码复测或补码时，按 qdmp-game-skill 的 `references/experience.md` 选择只读查询、切换已有版本或上传新版本。需要后端、OSS 或平台授权时，仅复用对应的服务流程。
+
 ## CLI 场景关联
 
 按[场景清单](./references/sop-scenes.md)选择本次 CLI 操作的编号。使用当前会话加载的 Skill 版本（下方 `--loaded-version` 的值）生成关联标识。
@@ -36,7 +40,7 @@ node <Skill目录>/scripts/sop-context.mjs <加载版本> <场景编号列表> [
 
 Skill 自身更新在主会话前台执行，保留 stderr 进度。若宿主缓冲终端输出，检查前告知用户，等待期间同步实际阶段和耗时。进度行只反映执行过程，是否需要重新加载、切换渠道或展示更新摘要，以返回的 `update_notice` 为准。
 
-其他任务先运行 `node <实际 Skill 目录>/scripts/ensure-current.mjs ensure --host <实际宿主> --cwd <实际工作目录> --skill-dir <实际 Skill 目录> --loaded-version 1.1.34`。宿主用 `codex`、`claude-code` 或 `qoder`，目录均用现有的绝对路径。其他 IDE 的用户级独立安装使用 `--host generic`，仅维护当前 IDE 的全局 Skill，不调用其他宿主的插件管理器或收集引导。目录不支持时保留原安装，按 IDE 自身的用户级安装流程更新。保留本条指令里的版本，它表示当前会话读取的 Skill 版本。只读任务改用 `diagnose`。PATH 找不到 Node 时用实际宿主或版本管理器提供的 Node 可执行文件。检查目标取官方仓库已发布的最高稳定 GitHub Release（`vX.Y.Z`）。
+其他任务先运行 `node <实际 Skill 目录>/scripts/ensure-current.mjs ensure --host <实际宿主> --cwd <实际工作目录> --skill-dir <实际 Skill 目录> --loaded-version 1.1.35`。宿主用 `codex`、`claude-code` 或 `qoder`，目录均用现有的绝对路径。其他 IDE 的用户级独立安装使用 `--host generic`，仅维护当前 IDE 的全局 Skill，不调用其他宿主的插件管理器或收集引导。目录不支持时保留原安装，按 IDE 自身的用户级安装流程更新。保留本条指令里的版本，它表示当前会话读取的 Skill 版本。只读任务改用 `diagnose`。PATH 找不到 Node 时用实际宿主或版本管理器提供的 Node 可执行文件。检查目标取官方仓库已发布的最高稳定 GitHub Release（`vX.Y.Z`）。
 
 手动更新后也要执行上述检查。若返回 `global_skill`，以其中的目录和版本作为该 IDE 的全局入口，只有 active 为 true 才能确认当前会话已切换。
 
@@ -266,6 +270,8 @@ questions:
 后端业务变更且本地验证通过后，默认按[开发后端与真机联调](./knowledge/project-workflows.md#开发后端与真机联调)部署开发 Runtime。用户明确要求仅本地、暂不部署或指定其他范围时，按用户要求。明确要求上传、发布或上线时，按下方正式流程执行。
 
 正式部署、上传或提审须有对应授权。仅要求分析、生成模板、打包或查看 diff 时按原请求交付。用户希望进入正式流程且尚未授权时，在本地检查和[只读预检](./knowledge/project-workflows.md#部署预检与确认)后，按[宿主确认与文字回退](./knowledge/project-workflows.md#宿主确认与文字回退)提供本次动作和「暂不部署」。普通前端上传的选项为「上传前端」与「暂不部署」。按钮工具不可用时，用普通聊天文字提供同样的选项。收到明确的肯定选择才执行，选择「暂不部署」即结束部署分支。真机测试是独立操作。
+
+前端打包和上传按[包体检查与优化](./knowledge/package-size.md)执行。局域网调试超限只提示，继续出码。EMP 上传包须小于 6 MiB，达到 80% 且未达上限时登记成功后提示优化。达到上限停止上传，先清理冗余，仍超限时创建子 Agent 审查架构。资源压缩和旧资源删除分别由用户决定。
 
 用户明确要求部署且目标、范围清楚时，授权覆盖本次构建和发布。按[打包部署流程](./knowledge/project-workflows.md#流程四打包部署)执行。
 

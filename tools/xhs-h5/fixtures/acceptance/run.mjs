@@ -22,8 +22,8 @@ const cli = join(await realpath(values.cli), "index.js");
 const template = await realpath(values.template);
 const out = resolve(values.output);
 await mkdir(out);
-const migration = fileURLToPath(new URL("../../", import.meta.url));
-const profilePath = join(migration, "emp-vue3.json");
+const suite = fileURLToPath(new URL("../../", import.meta.url));
+const profilePath = join(suite, "../../skills/qdmp-skill/migration/xhs-h5/emp-vue3.json");
 const firstProfile = JSON.parse(await readFile(profilePath, "utf8"));
 const expected = JSON.parse(await readFile(new URL("./api-cases.json", import.meta.url), "utf8"));
 const AdmZip = createRequire(cli)("adm-zip");
@@ -65,9 +65,9 @@ async function moduleAt(path) {
 }
 
 const source = join(out, "field-card");
-await cp(join(migration, "fixtures", "field-card-dom"), source, { recursive: true });
+await cp(join(suite, "fixtures", "field-card-dom"), source, { recursive: true });
 for (const name of ["style.css", "workflow.js"]) {
-  await cp(join(migration, "fixtures", "field-card", name), join(source, name));
+  await cp(join(suite, "fixtures", "field-card", name), join(source, name));
 }
 const archive = join(out, "field-card.zip");
 const zip = new AdmZip();
@@ -79,8 +79,9 @@ function convert(input, target, optional = [], useProfile = profilePath) {
     "--output", target, ...optional);
 }
 const testProfile = join(out, "field-card-profile.json");
+const isolatedCacheKeys = ["field-card.draft", "field-card.acceptance.delete", "field-card.acceptance.keep"];
 const shareCard = { title: "散步观察卡", envVersion: "trial" };
-await writeFile(testProfile, JSON.stringify({ ...firstProfile, shareCard, allowPostComposer: true }));
+await writeFile(testProfile, JSON.stringify({ ...firstProfile, isolatedCacheKeys, shareCard, allowPostComposer: true }));
 const dir = join(out, "directory");
 const left = check(convert(source, dir, [
   "--preview-partial", "--app-id", "sample-app", ...(values.rules ? ["--rules", resolve(values.rules)] : []),
@@ -173,7 +174,7 @@ assert.equal(check(qdmp("import", "wechat")).status, "adapter-reserved");
 runs.push("digest-rejection", "explicit-partial-required", "zip-collision-rejected", "wechat-interface-only");
 
 const portable = join(out, "vanilla");
-const basic = check(convert(join(migration, "fixtures", "vanilla-draft"), portable, ["--rules", rules]));
+const basic = check(convert(join(suite, "fixtures", "vanilla-draft"), portable, ["--rules", rules]));
 assert.equal(basic.adapter, "direct");
 assert.equal(basic.coverage.events, 4);
 assert.equal(basic.coverage.scenarios, 3);
@@ -196,7 +197,7 @@ assert.equal(state.node1, "已用 17 字节");
 runs.push("plain-html-js-events-workflow");
 
 const guardedSource = join(out, "guarded-source");
-await cp(join(migration, "fixtures", "vanilla-draft"), guardedSource, { recursive: true });
+await cp(join(suite, "fixtures", "vanilla-draft"), guardedSource, { recursive: true });
 const guardedJs = join(guardedSource, "app.js");
 const originalJs = await readFile(guardedJs, "utf8");
 await writeFile(guardedJs, originalJs + "\nfunction previewHost() { return qd.getWindowInfo(); }\n");
@@ -217,7 +218,7 @@ runs.push("unmapped-host-and-preprocessor-rejected");
 
 
 const cloudSource = join(out, "vanilla-with-cloud");
-await cp(join(migration, "fixtures", "vanilla-draft"), cloudSource, { recursive: true });
+await cp(join(suite, "fixtures", "vanilla-draft"), cloudSource, { recursive: true });
 const cloudHtml = join(cloudSource, "index.html");
 await writeFile(cloudHtml, (await readFile(cloudHtml, "utf8")).replace(
   '<p id="result"', '<button id="restore-cloud">恢复云备份</button><p id="result"',
@@ -249,7 +250,7 @@ assert(addedAdapters.every(api => left.enabled.includes(api)));
 const gyroscopeAdapters = expected.preview.filter(api => api.includes("Gyroscope"));
 assert.equal(gyroscopeAdapters.length, 4);
 const gyroOutput = join(out, "gyroscope");
-const gyro = check(convert(join(migration, "fixtures", "gyroscope"), gyroOutput, ["--rules", rules]));
+const gyro = check(convert(join(suite, "fixtures", "gyroscope"), gyroOutput, ["--rules", rules]));
 assert.deepEqual([...gyro.enabled].sort(), gyroscopeAdapters);
 const gyroPage = join(gyroOutput, "miniapp", "frontend", "src", "pages", "index");
 const gyroPlatform = (await moduleAt(join(gyroPage, "emp-runtime.js"))).createPlatform;
@@ -281,10 +282,10 @@ assert.equal((await mini.stopGyroscope()).errMsg, "stopGyroscope:ok");
 assert(!collecting);
 const basicAdapters = expected.preview.filter(api => !addedAdapters.includes(api) && !gyroscopeAdapters.includes(api));
 const execution = await verifyWorkflow({
-  createPlatform, createWorkflow, enabled: basicAdapters, isolatedCacheKeys: firstProfile.isolatedCacheKeys, blocked: left.blocked,
+  createPlatform, createWorkflow, enabled: basicAdapters, isolatedCacheKeys, blocked: left.blocked,
 });
 const pendingLive = await verifyPendingWorkflow({
-  createPlatform, createWorkflow, enabled: basicAdapters, isolatedCacheKeys: firstProfile.isolatedCacheKeys,
+  createPlatform, createWorkflow, enabled: basicAdapters, isolatedCacheKeys,
 });
 const blockedInput = join(out, "blocked-api-fixture");
 const blockedOutput = join(out, "blocked-api-preview");
