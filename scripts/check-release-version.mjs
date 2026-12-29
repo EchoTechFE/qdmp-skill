@@ -17,6 +17,13 @@ function expectVersion(file, actual, expected) {
 export function checkReleaseVersion(repoRoot = root, tag) {
   const read = file => fs.readFileSync(path.join(repoRoot, file), "utf8");
   const json = file => JSON.parse(read(file));
+  // Plugin installers copy skills/ from a Git checkout, ignoring archive rules.
+  for (const file of fs.readdirSync(path.join(repoRoot, "skills"), { recursive: true })) {
+    const relative = file.split(path.sep).join("/");
+    if (/(^|\/)(?:__tests__|tests?|fixtures?|testdata|demos?|samples?|examples?|node_modules|\.local)(?:\/|$)|\.(?:test|spec)\.[cm]?[jt]s$|(^|\/)(?:project\.config|game\.config|template\.lock)\.json$/i.test(relative)) {
+      throw new Error("Test projects and fixtures must stay outside the installed Skill: " + relative);
+    }
+  }
   const declaration = json(skillMetadata[0]);
   const version = declaration.version;
   if (typeof version !== "string" || !stableVersion.test(version)) {
