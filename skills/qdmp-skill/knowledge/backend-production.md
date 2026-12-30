@@ -13,7 +13,7 @@ Agent 负责识别范围、补齐配置和上线验收。CLI 执行构建、打�
 先按[部署预检与确认](./project-workflows.md#部署预检与确认)核对生产登录、应用和权限。CLI 复用已有配置，并按需自动补齐。对话只报告配置状态、阻塞和需要用户确认的动作。缺少应用身份时引导提供 AppID，凭据相关阻塞沿用预检的状态分流。
 
 - `appId` 以根 `qdmp-config.json` 中目标应用的配置为准。Go 使用 `cfg.AppID`，Node 使用 `config.appId`，开发 Runtime 使用 `c.env.binding.appId`。逐字符保留平台登记值，包括原本的全小写或混合大小写。部署资源名可以小写，业务身份禁止从 `QDMP_APP_ID`、域名或资源名取得。
-- 只有 `appSecret` 使用环境变量。主配置保留 `"appSecret": "${QDMP_APP_SECRET}"`，正式归档在运行时解析，开发 Runtime 由平台注入。旧项目的明文配置按[部署预检与确认](./project-workflows.md#部署预检与确认)处理。凭据缺失或密钥引用未解析时停止换票，不要把占位符发给平台。
+- 只有 `appSecret` 通过环境变量 `QDMP_APP_SECRET` 注入。保留 CLI 生成的 `${QDMP_APP_SECRET}` 占位符，不向开发者索取真实密钥，也不将占位符替换为明文。正式归档在进程启动时解析引用，开发 Runtime 由平台注入。旧项目的明文配置按[部署预检与确认](./project-workflows.md#部署预检与确认)处理。凭据缺失或密钥引用未解析时停止换票，不要把占位符发给平台。
 
 自有数据库沿用现有驱动、连接和就绪检查，CLI 使用 `databaseProvider=external` 标记数据源。无需数据库使用 `none`。托管 MongoDB 优先复用已有配置，缺失时按[部署预检与确认](./project-workflows.md#部署预检与确认)先只读查询实例状态，再处理需要授权的开通或凭据操作。仅有 Schema 定义、模板依赖或可选 Ping 时保持原数据源判断。
 

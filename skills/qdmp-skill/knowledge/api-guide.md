@@ -4,7 +4,7 @@
 
 与 **[SKILL.md](../SKILL.md)** 的关系：
 
-- **Step 0** 业务后端按[凭据配置](./backend-production.md#凭据引导与自动写入)调用 **Auth `/auth/v1/token`**。登录换票与获取应用令牌都从 `qdmp-config.json` 对应的运行时配置原样读取 `appId`，只有 `appSecret` 通过环境变量注入。后端发布使用 CLI 的开放平台登录态。
+- **Step 0** 业务后端调用 **Auth `/auth/v1/token`** 时，从根 `qdmp-config.json` 读取 `appId`，保留原始大小写。`appSecret` 由平台在运行时通过 `QDMP_APP_SECRET` 注入，无需在项目配置中填写真实密钥。后端发布使用 CLI 的开放平台登录态，见[后端发布与验收](./backend-production.md)。
 - Skill 中的 **publish / upload / 回滚** 等操作**不会**自动替你调开放平台业务 API；联调接口属于开发任务，由你在前端或 `backend/` 内发起请求。
 - 用户未明确要求发版、部署时，助手**不得**因「写了 API 调用代码」而自动触发 Skill 里的部署流程（见 SKILL 中「后端服务操作路由」与操作触发约束）。
 

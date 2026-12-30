@@ -17,7 +17,7 @@ myApp/
 |   ├── package.json
 |   └── qdmp.json            # 小程序配置（appId、loader 等非敏感配置）
 ├── backend/                 # 全栈项目的 Go / Node 后端；迁移后的纯前端无此目录
-└── qdmp-config.json         # 真实主配置：appId、appSecret、runtime、environment、mongodb、后端variables（敏感，需忽略提交）
+└── qdmp-config.json         # 项目主配置，包含 appId、runtime、environment、mongodb、后端 variables 等，需忽略提交
 ```
 
 旧项目先完成[目录和 EMP 迁移](./project-workflows.md#旧项目强制迁移)。前端构建使用根主配置中的公开应用身份。配置缺项按[凭据引导](./backend-production.md#凭据引导与自动写入)处理，秘密不得进入前端。
@@ -398,7 +398,7 @@ export default TokenManager
 
 登录换票和服务端 `CLIENT_CREDENTIALS` 共用[后端凭据配置](./backend-production.md#凭据引导与自动写入)。`appId` 从根 `qdmp-config.json` 对应的运行时配置原样读取。历史应用的 AppID 可能混合大小写，部署环境中的 `QDMP_APP_ID` 可能已转成小写，禁止用它覆盖或补全 `appId`。只有 `appSecret` 使用 `${QDMP_APP_SECRET}` 引用，由后端配置加载器解析。
 
-下面的 tokenEndpoint 是本项目已部署的自身后端 `/auth/v1/token` 地址，复用实际配置；它与平台上游由域名区分。默认新模板提供 token 代理和包含 `getOpenId()` 的 auth 模块，从公开 AppID 推导正式后端域名，无需添加 `BACKEND_BASE` 常量；后端使用根目录 `qdmp-config.json` 中的应用凭据，refresh 保留前端直连平台。历史项目先核实接口及会话实现，不能仅凭模板有源码就探测尚未部署的服务。
+下面的 `tokenEndpoint` 使用本项目已部署的业务后端 `/auth/v1/token` 地址，通过域名区分业务后端与平台上游。默认新模板提供 token 代理和包含 `getOpenId()` 的 auth 模块，从公开 AppID 推导正式后端域名，无需添加 `BACKEND_BASE` 常量。刷新令牌时前端仍直连平台。历史项目先核实接口及会话实现，不能仅凭模板有源码就探测尚未部署的服务。
 
 ```javascript
 // 前端 utils/auth.js
