@@ -36,7 +36,7 @@ node <Skill目录>/scripts/sop-context.mjs <加载版本> <场景编号列表> [
 
 Skill 自身更新在主会话前台执行，保留 stderr 进度。若宿主缓冲终端输出，检查前告知用户，等待期间同步实际阶段和耗时。进度行只反映执行过程，是否需要重新加载、切换渠道或展示更新摘要，以返回的 `update_notice` 为准。
 
-其他任务先运行 `node <实际 Skill 目录>/scripts/ensure-current.mjs ensure --host <实际宿主> --cwd <实际工作目录> --skill-dir <实际 Skill 目录> --loaded-version 1.1.34`。宿主用 `codex`、`claude-code` 或 `qoder`，目录均用现有的绝对路径。其他 IDE 的用户级独立安装使用 `--host generic`，仅维护当前 IDE 的全局 Skill，不调用其他宿主的插件管理器或收集引导。目录不支持时保留原安装，按 IDE 自身的用户级安装流程更新。保留本条指令里的版本，它表示当前会话读取的 Skill 版本。只读任务改用 `diagnose`。PATH 找不到 Node 时用实际宿主或版本管理器提供的 Node 可执行文件。检查目标取官方仓库已发布的最高稳定 GitHub Release（`vX.Y.Z`）。
+其他任务先运行 `node <实际 Skill 目录>/scripts/ensure-current.mjs ensure --host <实际宿主> --cwd <实际工作目录> --skill-dir <实际 Skill 目录> --loaded-version 1.1.35`。宿主用 `codex`、`claude-code` 或 `qoder`，目录均用现有的绝对路径。其他 IDE 的用户级独立安装使用 `--host generic`，仅维护当前 IDE 的全局 Skill，不调用其他宿主的插件管理器或收集引导。目录不支持时保留原安装，按 IDE 自身的用户级安装流程更新。保留本条指令里的版本，它表示当前会话读取的 Skill 版本。只读任务改用 `diagnose`。PATH 找不到 Node 时用实际宿主或版本管理器提供的 Node 可执行文件。检查目标取官方仓库已发布的最高稳定 GitHub Release（`vX.Y.Z`）。
 
 手动更新后也要执行上述检查。若返回 `global_skill`，以其中的目录和版本作为该 IDE 的全局入口，只有 active 为 true 才能确认当前会话已切换。
 
@@ -231,7 +231,9 @@ questions:
 
 用户明确要求“真机调试 / 手机扫码运行”或“上传体验版 / 设置体验版”时，先运行 `node <实际 Skill 目录>/scripts/check-cli.mjs`，再按意图读取 [真机调试](./knowledge/development-guide.md#真机调试) 或 [设置体验版](./knowledge/development-guide.md#设置体验版)。这两类请求是前端操作，不自动部署后端。验证已部署的开发后端时，使用[本次 `deploymentId` 的真机联调步骤](./knowledge/project-workflows.md#开发后端与真机联调)。
 
-当前任务明确面向千岛小程序时，用户单独说「部署」或「发布」即可进入部署流程。先确定项目和范围，核对 CLI 是否支持 `deploy prepare --help`，再按[部署预检与确认](./knowledge/project-workflows.md#部署预检与确认)只读检查登录、AppID、应用权限和配置。AppSecret 通过 CLI 写入受保护的本地配置。已有部署授权时，准备完成后继续执行对应范围。
+需要应用身份时，先检查根目录 `qdmp-config.json` 的 `appId`。若为空或引用环境变量，按[应用身份补齐流程](./knowledge/project-workflows.md#step-2-按需绑定开放平台小程序)引导用户提供真实 AppID。不要读取环境变量代填，也不要索取 AppSecret。
+
+当前任务明确面向千岛小程序时，用户单独说「部署」或「发布」即可进入部署流程。先确定项目和范围，核对 CLI 是否支持 `deploy prepare --help`，再按[部署预检与确认](./knowledge/project-workflows.md#部署预检与确认)只读检查登录、AppID、应用权限和配置。涉及后端时，先检查全栈模板根目录 `qdmp-config.json`。`appSecret` 必须严格等于 `${QDMP_APP_SECRET}`，明文或其他引用一律阻止部署，不索取或展示密钥。已有部署授权时，准备完成后继续执行对应范围。
 
 根据用户意图匹配操作：
 
@@ -287,7 +289,7 @@ questions:
 
 涉及前端业务设计落地、修改、审查或排查时，即使用户只描述业务现象，也先执行 [EMP 事件与真机验收](./knowledge/emp-events.md#前端业务触发与决策) 的判定。由 Agent 根据本次范围、组件契约和目标宿主证据决定复用、局部适配或只验证。按项目的 EMP 目标开发和构建，H5 预览仅作视觉参考。
 
-用户 `openId` **必须从 `/auth/v1/token` 的 `AUTHORIZATION_CODE` 成功响应 `data.openId` 获取**。禁止从 `user.me`（`GET /user/v1/me`）获取、转换或兜底 `openId`，也不得用其 `id` 替代。登录 code 只交给自身后端换票；`appSecret` 只保存在后端，不放入前端环境变量、构建产物或响应。登录/用户模型实现前读取 [用户 openId 与换票](./knowledge/api-guide.md#21-获取-token)。
+用户 `openId` **必须从 `/auth/v1/token` 的 `AUTHORIZATION_CODE` 成功响应 `data.openId` 获取**。禁止从 `user.me`（`GET /user/v1/me`）获取、转换或兜底 `openId`，也不得用其 `id` 替代。登录 code 只交给自身后端换票。后端从全栈模板的 `qdmp-config.json` 加载 `appId` 和 `appSecret`，保留 AppID 原始大小写。解析后的密钥不得进入前端、构建产物或响应。登录/用户模型实现前读取 [用户 openId 与换票](./knowledge/api-guide.md#21-获取-token)。
 
 涉及帖子评论、回复、评论列表或评论点赞（rcomment）时，必须读取 [api-guide.md](./knowledge/api-guide.md) 的「Lifestyle：评论与回复（Comment / RComment）」；严格区分一级评论列表的 `offset` 分页与回复列表的 `cursor` 分页，并将帖子、评论和回复 ID 保持为 int64 字符串。
 
@@ -357,7 +359,7 @@ qd.navigateTo({
 
 后端配置使用项目根 `qdmp-config.json`。迁移保留原后端语言和业务，只有本次涉及后端改造或发布时才检查其运行契约。
 
-修改前读取 `backend/README.md` 和 [生产运行契约](./knowledge/backend-production.md)。保留对应 runtime 的构建、启动、健康/就绪检查和配置加载；Go 源码嵌入配置保持为空，Node helper 不含秘密，密钥只进入打包器的私有副本。数据库模型复用现有后端入口，不硬编码凭据或自动改写线上 URI。
+修改前读取 `backend/README.md` 和 [生产运行契约](./knowledge/backend-production.md)。保留对应 runtime 的构建、启动、健康/就绪检查和配置加载；Go 源码嵌入配置保持为空，Node helper 不含秘密。打包时保留模板变量，真实应用密钥仅在后端运行时使用。数据库模型复用现有后端入口，不硬编码凭据或自动改写线上 URI。
 
 涉及业务 API 的设计、修改、审查或排查时，按 [业务 API 优化与兼容性](./knowledge/api-optimization.md) 识别实际运行时，读取 Go、Node 或 Python 对应规则。为可增长的列表约定分页和上限，按本次范围检查查询、批量及超时，保留已有客户端契约。
 

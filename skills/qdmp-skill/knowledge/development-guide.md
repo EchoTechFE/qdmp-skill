@@ -17,7 +17,7 @@ myApp/
 |   ├── package.json
 |   └── qdmp.json            # 小程序配置（appId、loader 等非敏感配置）
 ├── backend/                 # 全栈项目的 Go / Node 后端；迁移后的纯前端无此目录
-└── qdmp-config.json         # 真实主配置：appId、appSecret、runtime、environment、mongodb、后端variables（敏感，需忽略提交）
+└── qdmp-config.json         # 项目主配置，含 appId、appSecret 模板变量、runtime、environment、mongodb 和后端 variables（需忽略提交）
 ```
 
 旧项目先完成[目录和 EMP 迁移](./project-workflows.md#旧项目强制迁移)。前端构建使用根主配置中的公开应用身份。配置缺项按[凭据引导](./backend-production.md#凭据引导与自动写入)处理，秘密不得进入前端。
@@ -394,9 +394,9 @@ export default TokenManager
 
 **用户 `openId` 必须从 `POST /auth/v1/token`、`grantType: "AUTHORIZATION_CODE"` 成功响应的 `data.openId` 获取。禁止从 `user.me`（`GET /user/v1/me`）获取、推导或补齐，也不得把该接口的 `id` 当作 `openId`。** `CLIENT_CREDENTIALS` 是应用令牌链路，不能用来获取当前用户身份；手机号兑换响应也不作为登录身份来源。
 
-前端只把 `qd.login` 返回的登录 code 发送给自己的后端。`appId`、`appSecret` 和固定的 `AUTHORIZATION_CODE` 由后端构造；应用密钥只能从服务端环境或受控配置读取，不能放入前端环境变量、构建产物、请求参数或返回给前端。登录换票响应缺少有效 `data.openId` 时按不完整响应处理，不回退查询其他接口。
+前端只把 `qd.login` 返回的登录 code 发送给自己的后端。后端固定使用 `AUTHORIZATION_CODE`，不接受客户端指定的应用凭证或授权类型。登录换票响应缺少有效 `data.openId` 时按不完整响应处理，不回退查询其他接口。
 
-登录示例从项目根目录的全局配置文件 `qdmp-config.json` 读取 `appId`、`appSecret`；缺失时按[凭据引导与自动写入](./backend-production.md#凭据引导与自动写入)向用户获取并由 Agent 自动合并写入，保留已有其他配置字段。AppSecret 只由业务后端从该文件对应的受保护配置读取（本地直接读取，正式发布由 CLI 从同一文件注入私有构建副本），不能放入前端环境变量、源码、请求体或响应。前端只把 `qd.login` 返回的授权码发送给已确认实现的业务后端，由后端完成换取 Token 并返回业务所需的用户凭据。`CLIENT_CREDENTIALS` 属于服务端流程，不在前端调用。
+登录换票与服务端 `CLIENT_CREDENTIALS` 共用[全栈模板的后端配置](./backend-production.md#凭据引导与自动写入)。通过模板的配置加载器读取根目录 `qdmp-config.json` 中的 `appId` 和 `appSecret`。保留 AppID 原始大小写，`appSecret` 仅填写 `${QDMP_APP_SECRET}`，请求使用加载器解析后的值。真实密钥不得出现在前端、源码、构建产物、日志或响应中。
 
 下面的 tokenEndpoint 是本项目已部署的自身后端 `/auth/v1/token` 地址，复用实际配置；它与平台上游由域名区分。默认新模板提供 token 代理和包含 `getOpenId()` 的 auth 模块，从公开 AppID 推导正式后端域名，无需添加 `BACKEND_BASE` 常量；后端使用根目录 `qdmp-config.json` 中的应用凭据，refresh 保留前端直连平台。历史项目先核实接口及会话实现，不能仅凭模板有源码就探测尚未部署的服务。
 
@@ -437,17 +437,21 @@ export async function getToken({ code, tokenEndpoint }) {
 }
 ```
 
-后端参考函数（Node.js 18+，仅用于已有 Node.js 后端的服务端接线；默认 Go 模板使用根主配置及私有打包流程）：
+已有 Node.js 后端按[配置加载契约](./backend-production.md#node-配置加载与运行契约)接入 CLI 提供的加载器。以下 ESM 示例与 `qdmp-runtime-config.cjs` 同目录。
 
 ```javascript
+import config from './qdmp-runtime-config.cjs'
+
 // 后端：由 POST /auth/v1/token 路由解析 JSON { code } 后调用。
 export async function exchangeLoginCode(code) {
   if (typeof code !== 'string' || !code.trim()) {
     throw new Error('缺少有效登录 code')
   }
-  const appId = process.env.QDMP_APP_ID
-  const appSecret = process.env.QDMP_APP_SECRET
-  if (!appId || !appSecret) throw new Error('服务端应用凭证未配置')
+  const { appId, appSecret } = config
+  if (![appId, appSecret].every(value => typeof value === 'string' && value.trim())
+    || appSecret === '${QDMP_APP_SECRET}') {
+    throw new Error('服务端应用凭证未配置')
+  }
 
   const res = await fetch('https://openapi.qiandao.com/auth/v1/token', {
     method: 'POST',

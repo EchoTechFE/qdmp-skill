@@ -12,6 +12,19 @@ Agent 负责识别范围、补齐配置和上线验收。CLI 执行构建、打�
 
 先按[部署预检与确认](./project-workflows.md#部署预检与确认)核对生产登录、应用和权限。CLI 复用已有配置，并按需自动补齐。对话只报告配置状态、阻塞和需要用户确认的动作。缺少应用身份时引导提供 AppID，凭据相关阻塞沿用预检的状态分流。
 
+全栈模板的应用凭据来自项目根目录 `qdmp-config.json`。以下仅列出相关字段，修改时保留其余配置。
+
+```json
+{
+  "appId": "exampleAppId",
+  "appSecret": "${QDMP_APP_SECRET}"
+}
+```
+
+- 将 `appId` 换成平台分配的 AppID，保留原始大小写，不从域名或部署资源名推导。
+- `appSecret` 只允许模板变量 `${QDMP_APP_SECRET}`。不向用户索取真实密钥，也不调用密钥查询接口。打包、上传和部署前均执行[模板变量检查](./project-workflows.md#后端应用凭据检查)。
+- 业务代码读取模板加载后的配置。Go 使用 `cfg.AppID`、`cfg.AppSecret`，Node 使用 `config.appId`、`config.appSecret`，开发 Runtime 使用 `c.env.binding` 中的同名字段。缺少凭据或变量未解析时停止换票，不把占位符发给平台。
+
 自有数据库沿用现有驱动、连接和就绪检查，CLI 使用 `databaseProvider=external` 标记数据源。无需数据库使用 `none`。托管 MongoDB 优先复用已有配置，缺失时按[部署预检与确认](./project-workflows.md#部署预检与确认)先只读查询实例状态，再处理需要授权的开通或凭据操作。仅有 Schema 定义、模板依赖或可选 Ping 时保持原数据源判断。
 
 主配置由 CLI 保存，保留既有变量和未知字段。写入私密值前校验 Git 跟踪和忽略状态，权限为 `0600`。平台返回的秘密、完整连接 URI 和配置文件内容仅供程序内部使用。
@@ -50,7 +63,7 @@ helper 导出配置对象：生产优先读取同目录 `.qdmp-runtime-config.js
 
 ## 正式发布与 master 合并
 
-发布前读取 [后端 MCP 与归档上传契约](../references/backend-mcp.md)。后端归档上传和 MCP 调用由 CLI 使用生产开放平台登录 JWT 完成。AppSecret 从受保护的项目配置读取，用于后端运行配置。收到 `auth_required` 时，按[对话登录](./agent-login.md)执行 `qdmp-cli login --agent --env prod`，登录成功后重试原命令。
+发布前读取 [后端 MCP 与归档上传契约](../references/backend-mcp.md)。后端归档上传和 MCP 调用由 CLI 使用生产开放平台登录 JWT 完成。归档必须支持运行时解析模板变量，禁止将真实 AppSecret 打入归档。收到 `auth_required` 时，按[对话登录](./agent-login.md)执行 `qdmp-cli login --agent --env prod`，登录成功后重试原命令。
 
 普通前端上传使用 `qdmp-cli upload`。仅上传后端 ZIP 时用 `qdmp-cli backend package --json` 生成归档和 SHA-256，再按[归档上传](../references/backend-mcp.md#归档上传)调用 `qdmp-cli backend upload`。收到 `uploaded=true` 后报告上传结果。正式后端部署使用 `qdmp-cli backend deploy`，继续核对 Pipeline 和运行版本。
 
