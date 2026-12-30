@@ -7,3 +7,4 @@ test
 !/test/open-post.test.mjs
 
 !/test/cli-trajectories.test.mjs
+!/test/backend-credentials.test.mjs

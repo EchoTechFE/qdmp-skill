@@ -44,12 +44,10 @@ POST https://openapi.qiandao.com/auth/v1/token
 Content-Type: application/json
 ```
 
-```json
-{
-  "appId": "YOUR_APP_ID",
-  "appSecret": "SERVER_ONLY_APP_SECRET",
-  "grantType": "CLIENT_CREDENTIALS"
-}
+复用[登录换票的配置加载与校验](./development-guide.md#用户登录换票与-openid)，从全栈模板根目录 `qdmp-config.json` 获取 `appId` 和 `appSecret`。仅在模板变量已解析后构造请求体。
+
+```javascript
+const body = JSON.stringify({ appId: config.appId, appSecret: config.appSecret, grantType: 'CLIENT_CREDENTIALS' })
 ```
 
 检查 HTTP 状态与业务结果，读取成功响应 `data.accessToken`。客户端不能通过传入 appId/appSecret 选择兑换应用；应用令牌缓存按应用和环境隔离。

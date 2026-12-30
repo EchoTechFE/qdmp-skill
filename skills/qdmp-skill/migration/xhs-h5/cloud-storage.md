@@ -13,7 +13,7 @@
 
 ## 登录及数据边界
 
-每次云操作从 `qd.login` 取本次授权码，只向当前 App 的千岛业务后端发送授权码和请求数据。后端用目标 AppID、运行环境注入的 AppSecret 和 `AUTHORIZATION_CODE` 换票，取成功响应的 `data.openId`。服务端按 `appId + openId + collection` 约束读写。授权码、记录内容、ID 和密钥不进入脱敏日志。新工程只声明托管数据源，连接配置由平台预检和授权流程处理。[千岛登录换票](../../knowledge/development-guide.md#用户登录换票与-openid) · [托管数据库准备](../../knowledge/project-workflows.md#部署预检与确认)
+每次云操作从 `qd.login` 取本次授权码，只向当前 App 的千岛业务后端发送授权码和请求数据。后端从[全栈模板配置](../../knowledge/backend-production.md#凭据引导与自动写入)读取原始 AppID 和解析后的 AppSecret，使用 `AUTHORIZATION_CODE` 换票，取成功响应的 `data.openId`。服务端按 `appId + openId + collection` 约束读写。授权码、记录内容、ID 和密钥不进入脱敏日志。新工程只声明托管数据源，连接配置由平台预检和授权流程处理。[千岛登录换票](../../knowledge/development-guide.md#用户登录换票与-openid) · [托管数据库准备](../../knowledge/project-workflows.md#部署预检与确认)
 
 ## 先迁移后按目标环境自动准备
 

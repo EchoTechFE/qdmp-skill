@@ -18,7 +18,7 @@ claude mcp add --transport http qdmp-aliyun https://openapi.qiandao.com/aliyun/m
 
 Codex 的对应入口为 `codex mcp add qdmp-gitlab --url https://openapi.qiandao.com/gitlab/mcp` 和 `codex mcp add qdmp-aliyun --url https://openapi.qiandao.com/aliyun/mcp`；Qoder 使用其 MCP 配置入口。注册前检查当前宿主已有配置，避免重复创建。无需登录浏览器来完成这些后端调用。
 
-以下工具的公共必填参数为 `appId: string` 和 `token: string`。应用身份取自项目的 `qdmp-config.json`。`token` 是对应环境的开放平台开发者登录 JWT。正式发布和验收通过 CLI 校验并使用生产登录态。AppSecret 属于受保护的后端运行配置。工具清单仅列额外字段，`?` 表示可选。按实际宿主提供的工具标识和 schema 调用。
+以下工具的公共必填参数为 `appId: string` 和 `token: string`。应用身份取自项目的 `qdmp-config.json`。`token` 是对应环境的开放平台开发者登录 JWT。正式发布和验收通过 CLI 校验并使用生产登录态。后端部署前须完成[模板变量检查](../knowledge/project-workflows.md#后端应用凭据检查)，工具参数和归档均不得包含明文 AppSecret。工具清单仅列额外字段，`?` 表示可选。按实际宿主提供的工具标识和 schema 调用。
 
 ## 工具清单
 
@@ -51,7 +51,7 @@ multipart/form-data: appId, token, version, file
 
 默认 `qdmp-cli backend deploy --description "<说明>" --json` 内部构建当前最新代码、生成并校验归档与配置摘要，再直接上传正式 `vX.Y.Z` 并 publish。默认不使用 `temp-diff` 或 reviewDigest；需要可选 diff 审查时才加 `--review`。独立上传支持 `temp-diff` 或已选定的正式版本。若还没有已验证的归档，先运行 `qdmp-cli backend package --json`，再使用返回的路径和 SHA-256 上传。
 
-同一 AppID 的正式上传和 `temp-diff` 槽位均是共享远端状态，当前 API 不提供分布式锁或远端归档 hash；全流程须单发布者串行，reviewDigest 不能保证跨机器并发隔离。成功响应须为合法 JSON 且 `message="ok"`，按实际响应检查 `size`；HTTP 失败、非 JSON 或业务失败立即停止。CLI 内部核对归档 SHA-256 和 manifest 的 configSha256；AppSecret、MongoDB 或后端 variables 变化须重新构建，仅选用审查时才重新审查。避免将秘密直接放入 shell 参数：
+同一 AppID 的正式上传和 `temp-diff` 槽位均是共享远端状态，当前 API 不提供分布式锁或远端归档 hash；全流程须单发布者串行，reviewDigest 不能保证跨机器并发隔离。成功响应须为合法 JSON 且 `message="ok"`，按实际响应检查 `size`；HTTP 失败、非 JSON 或业务失败立即停止。CLI 内部核对归档 SHA-256 和 manifest 的 configSha256；模板引用、MongoDB 或后端 variables 变化须重新构建，仅选用审查时才重新审查。避免将秘密直接放入 shell 参数：
 
 ```bash
 qdmp-cli backend upload --archive <ZIP路径> --sha256 <已验证摘要> --version temp-diff --json

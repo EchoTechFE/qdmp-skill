@@ -4,7 +4,7 @@
 
 与 **[SKILL.md](../SKILL.md)** 的关系：
 
-- **Step 0** 从项目根目录受保护的 **`qdmp-config.json`** 读取应用的 `appId` 和 `appSecret`，供业务后端调用 **Auth `/auth/v1/token`**。后端发布使用 CLI 的开放平台登录态，见[后端发布与验收](./backend-production.md)。
+- **Step 0** 后端通过[全栈模板配置加载器](./backend-production.md#凭据引导与自动写入)读取根目录 `qdmp-config.json` 中的 `appId` 和 `appSecret`，供业务后端调用 **Auth `/auth/v1/token`**。后端发布使用 CLI 的开放平台登录态，见[后端发布与验收](./backend-production.md)。
 - Skill 中的 **publish / upload / 回滚** 等操作**不会**自动替你调开放平台业务 API；联调接口属于开发任务，由你在前端或 `backend/` 内发起请求。
 - 用户未明确要求发版、部署时，助手**不得**因「写了 API 调用代码」而自动触发 Skill 里的部署流程（见 SKILL 中「后端服务操作路由」与操作触发约束）。
 
@@ -13,7 +13,7 @@
 ## 安全说明
 
 - **切勿**将真实 `appSecret`、`refreshToken`、`accessToken` 写入仓库、截图或公开文档。
-- 下文 curl 中一律使用占位符（如 `<appSecret>`、`<token>`）。Postman「Copy as cURL」常带 `User-Agent`、`Postman-Token`、`Cookie` 等，**线上或脚本中通常只需 `Content-Type` + 必要 Header + Body**。
+- 下文 curl 中一律使用占位符（如 `<token>`）。Postman「Copy as cURL」常带 `User-Agent`、`Postman-Token`、`Cookie` 等，**线上或脚本中通常只需 `Content-Type` + 必要 Header + Body**。
 
 ---
 
@@ -39,14 +39,14 @@ Swagger 中 Auth 的 `securityDefinitions` 为 `access_token` Header；**换票�
 
 **用户 `openId` 唯一获取来源：本接口 `grantType: "AUTHORIZATION_CODE"` 成功响应中的 `data.openId`。禁止通过 `user.me`（`GET /user/v1/me`）获取或兜底 `openId`，禁止将其 `data.id` 转换为 `openId`。** `CLIENT_CREDENTIALS` 是应用令牌流程，不能用来建立用户身份。
 
-前端使用 `qd.login` 获取本次登录 code，只将 `{ code }` 发给自己的后端。后端从服务器配置读取 `appId/appSecret`，固定 `AUTHORIZATION_CODE` 调用平台换票，不从客户端接收应用密钥。`appSecret` 不得进入前端环境变量、源码、构建包或响应；完整参考见 [开发指南](./development-guide.md#用户登录换票与-openid)。
+前端使用 `qd.login` 获取本次登录 code，只将 `{ code }` 发给自己的后端。后端使用已加载的应用配置，固定 `AUTHORIZATION_CODE` 调用平台换票，不从客户端接收应用密钥。`appSecret` 不得进入前端、源码、构建包或响应；完整参考见 [开发指南](./development-guide.md#用户登录换票与-openid)。
 
 **请求体** `authTokenRequest`（按 `grantType` 填写对应必需字段）：
 
 | 字段        | 说明                                                       |
 | ----------- | ---------------------------------------------------------- |
-| `appId`     | 应用 ID（可与 `qdmp-config.json` 中 `appId` 对应，以平台为准）    |
-| `appSecret` | 应用密钥（与 `qdmp-config.json` 中 `appSecret` 对应，以平台为准） |
+| `appId`     | 根配置中的应用 ID，保留平台登记值的原始大小写    |
+| `appSecret` | 后端解析出的密钥。配置文件只写 `${QDMP_APP_SECRET}`，不可将该字面量发给平台 |
 | `code`      | 用户登录授权码；用于 `AUTHORIZATION_CODE`，不用于 `CLIENT_CREDENTIALS` 或手机号码兑换 |
 | `grantType` | `CLIENT_CREDENTIALS` 或 `AUTHORIZATION_CODE`               |
 
@@ -58,21 +58,7 @@ Swagger 中 Auth 的 `securityDefinitions` 为 `access_token` Header；**换票�
 
 **业务错误码**：应用凭证、授权码与授权类型相关错误见 [13. 错误与排查](#13-错误与排查) 中的 `10001`–`10004`；授权码有效期为 5 分钟。
 
-**服务端 curl 最小示例**（占位凭据仅在服务端配置，**勿提交真实值，也不要移入前端**）：
-
-```bash
-curl 'https://openapi.qiandao.com/auth/v1/token' \
-  -X POST \
-  -H 'Content-Type: application/json' \
-  --data-raw '{
-  "appId": "<appId>",
-  "appSecret": "<appSecret>",
-  "code": "<authorization_code>",
-  "grantType": "AUTHORIZATION_CODE"
-}'
-```
-
-从 Postman 导出时可能多出 `User-Agent`、`Accept`、`Cookie` 等，可按需删除，**核心仍是 URL、POST、`Content-Type` 与 JSON Body**。
+后端请求体的构造和响应校验见[完整换票示例](./development-guide.md#用户登录换票与-openid)。应用密钥只在服务端使用，不粘贴到命令行。
 
 ### 2.2 刷新 Token
 
@@ -1229,7 +1215,7 @@ curl 'https://openapi.qiandao.com/c2c-openapi/v1/spu/flashPrice' \
 
 ## 12. 与小程序开发的衔接
 
-1. **凭证来源**：开放平台 `appId` / `appSecret` 由后端安全配置提供，`appSecret` 不写入前端环境变量或构建产物。
+1. **凭证来源**：开放平台 `appId` / `appSecret` 由全栈模板的配置加载器提供，真实密钥不得进入前端或构建产物。
 2. **用户态 Token 与 openId**：前端仅将 `qd.login` code 发往自己的后端；后端调用平台 `/auth/v1/token`，以 `AUTHORIZATION_CODE` 成功响应建立会话。用户 `openId` 必须读取 `data.openId`，禁止从 `user.me` 获取或兜底。
 3. **本地联调**：前端登录基址指向自己的后端，平台应用凭据只由后端注入；沿用 [认证流程示例](./development-guide.md#认证流程示例)。
 4. **图片**：列表页建议保留 `referrer` 策略说明（见 development-guide），避免防盗链导致裂图。
