@@ -394,9 +394,9 @@ export default TokenManager
 
 **用户 `openId` 必须从 `POST /auth/v1/token`、`grantType: "AUTHORIZATION_CODE"` 成功响应的 `data.openId` 获取。禁止从 `user.me`（`GET /user/v1/me`）获取、推导或补齐，也不得把该接口的 `id` 当作 `openId`。** `CLIENT_CREDENTIALS` 是应用令牌链路，不能用来获取当前用户身份；手机号兑换响应也不作为登录身份来源。
 
-前端只把 `qd.login` 返回的登录 code 发送给自己的后端。`appId`、`appSecret` 和固定的 `AUTHORIZATION_CODE` 由后端构造；应用密钥只能从服务端环境或受控配置读取，不能放入前端环境变量、构建产物、请求参数或返回给前端。登录换票响应缺少有效 `data.openId` 时按不完整响应处理，不回退查询其他接口。
+前端只把 `qd.login` 返回的登录 code 发送给自己的后端。后端固定使用 `AUTHORIZATION_CODE` 换票，不接受客户端指定的应用凭证或授权类型。应用密钥不得进入前端环境变量、构建产物或响应。登录换票响应缺少有效 `data.openId` 时按不完整响应处理，不回退查询其他接口。
 
-登录示例从项目根目录的全局配置文件 `qdmp-config.json` 读取 `appId`、`appSecret`；缺失时按[凭据引导与自动写入](./backend-production.md#凭据引导与自动写入)向用户获取并由 Agent 自动合并写入，保留已有其他配置字段。AppSecret 只由业务后端从该文件对应的受保护配置读取（本地直接读取，正式发布由 CLI 从同一文件注入私有构建副本），不能放入前端环境变量、源码、请求体或响应。前端只把 `qd.login` 返回的授权码发送给已确认实现的业务后端，由后端完成换取 Token 并返回业务所需的用户凭据。`CLIENT_CREDENTIALS` 属于服务端流程，不在前端调用。
+登录换票和服务端 `CLIENT_CREDENTIALS` 共用[后端凭据配置](./backend-production.md#凭据引导与自动写入)。`appId` 从根 `qdmp-config.json` 对应的运行时配置原样读取。历史应用的 AppID 可能混合大小写，部署环境中的 `QDMP_APP_ID` 可能已转成小写，禁止用它覆盖或补全 `appId`。只有 `appSecret` 使用 `${QDMP_APP_SECRET}` 引用，由后端配置加载器解析。
 
 下面的 tokenEndpoint 是本项目已部署的自身后端 `/auth/v1/token` 地址，复用实际配置；它与平台上游由域名区分。默认新模板提供 token 代理和包含 `getOpenId()` 的 auth 模块，从公开 AppID 推导正式后端域名，无需添加 `BACKEND_BASE` 常量；后端使用根目录 `qdmp-config.json` 中的应用凭据，refresh 保留前端直连平台。历史项目先核实接口及会话实现，不能仅凭模板有源码就探测尚未部署的服务。
 
@@ -437,17 +437,21 @@ export async function getToken({ code, tokenEndpoint }) {
 }
 ```
 
-后端参考函数（Node.js 18+，仅用于已有 Node.js 后端的服务端接线；默认 Go 模板使用根主配置及私有打包流程）：
+已有 Node.js 后端可按[配置加载契约](./backend-production.md#node-配置加载与运行契约)接入 CLI 提供的加载器。以下 ESM 示例与 `qdmp-runtime-config.cjs` 同目录。
 
 ```javascript
+import config from './qdmp-runtime-config.cjs'
+
 // 后端：由 POST /auth/v1/token 路由解析 JSON { code } 后调用。
 export async function exchangeLoginCode(code) {
   if (typeof code !== 'string' || !code.trim()) {
     throw new Error('缺少有效登录 code')
   }
-  const appId = process.env.QDMP_APP_ID
-  const appSecret = process.env.QDMP_APP_SECRET
-  if (!appId || !appSecret) throw new Error('服务端应用凭证未配置')
+  const { appId, appSecret } = config
+  if (![appId, appSecret].every(value => typeof value === 'string' && value.trim())
+    || appSecret === '${QDMP_APP_SECRET}') {
+    throw new Error('服务端应用凭证未配置')
+  }
 
   const res = await fetch('https://openapi.qiandao.com/auth/v1/token', {
     method: 'POST',
@@ -470,6 +474,10 @@ export async function exchangeLoginCode(code) {
 ```
 
 自建路由把成功结果放入 `{ code: 0, data: session }` 返回，设置 `Cache-Control: no-store`；不返回应用密钥。生产路由复用已有输入校验、错误响应与会话机制，后端模板见 [project-workflows.md](./project-workflows.md)。换票只请求一次，不因网络错误或缺少 `openId` 重放旧 code；需要时重新调用 `qd.login`。刷新保留登录换票得到的 `openId`，退出时清理整份会话。
+
+#### 换票提示未发现应用（30002）
+
+先逐字符核对平台登记的 AppID、目标环境配置和实际换票请求中的 `appId`。如果仅大小写不同，检查运行版本是否读取了 `QDMP_APP_ID`、从域名取值或做了大小写转换。不要仅凭错误码断定原因，也不要变换大小写重试同一个 code。排查时不记录密钥、code、Token 或完整请求体。
 
 #### 登录授权码被拒绝（10003）
 

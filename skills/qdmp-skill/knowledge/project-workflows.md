@@ -16,7 +16,7 @@
 
 仅本地初始化可以先创建目录和代码。需要平台身份来构建、调试或部署时，按[部署预检](#部署预检与确认)先查登录，再使用已有应用或用户提供的新 AppID。前端只需目标环境的公开应用身份。
 
-同步填写 `frontend/qdmp.json` 中目标环境的 AppID，并将 `frontend/project.config.json` 的 `appid`（全小写）更新为同一个真实 AppID，供开发者工具编译使用；不能只填写 `qdmp.json`。读取现有 JSON 后仅更新对应身份字段，保留 `loader`、`miniprogramRoot`、`projectname`、`setting` 等其他配置，不把根配置中的 AppSecret 或数据库凭据复制到前端。
+将根配置中目标环境的 AppID 原样同步到 `frontend/qdmp.json` 和 `frontend/project.config.json`，供开发者工具编译使用。后者的字段名写作全小写的 `appid`，字段值保留平台分配的原始大小写。读取现有 JSON 后仅更新对应身份字段，保留 `loader`、`miniprogramRoot`、`projectname`、`setting` 等其他配置，不把根配置中的 AppSecret 或数据库凭据复制到前端。
 
 初始化完成后，重新读取并确认根 `qdmp-config.json`、`frontend/qdmp.json` 中目标环境的 AppID 与 `frontend/project.config.json.appid` 一致，不能留空或保留占位值；默认生产环境对应前两份配置的 `appId` 字段。
 
@@ -24,7 +24,7 @@
 
 仅本次涉及后端时，按[后端构建检查](./backend-production.md#构建与内部归档校验)验证。打包产物含配置，按秘密制品保护。
 
-认证路由的前端请求体只接受 `{ code }`。默认 Go 模板由后端从根 `qdmp-config.json` 的受保护配置读取 `appId`、`appSecret`，正式发布由 CLI 注入私有构建副本，固定使用 `AUTHORIZATION_CODE` 请求平台 `/auth/v1/token`；不接收客户端指定的应用凭证或授权类型，不将密钥放入前端环境变量、产物或响应。登录成功须核对 HTTP、业务码及完整会话字段，用户 `openId` 只取换票成功响应的 `data.openId`，禁止从 `user.me`（`GET /user/v1/me`）或手机号响应读取、映射或补齐。缺少有效身份时按响应不完整处理，不调用其他接口兜底，也不自动重放授权码；刷新保留换票身份，退出或切号时清理旧会话。完整规则见 [用户登录换票与 openId](./development-guide.md#用户登录换票与-openid)。
+认证路由的前端请求体只接受 `{ code }`。后端按[凭据配置](./backend-production.md#凭据引导与自动写入)原样读取 `appId`，仅为 `appSecret` 解析环境变量，固定使用 `AUTHORIZATION_CODE` 请求平台 `/auth/v1/token`。不接收客户端指定的应用凭证或授权类型，不将密钥放入前端环境变量、产物或响应。登录成功须核对 HTTP、业务码及完整会话字段，用户 `openId` 只取换票成功响应的 `data.openId`，禁止从 `user.me`（`GET /user/v1/me`）或手机号响应读取、映射或补齐。缺少有效身份时按响应不完整处理，不调用其他接口兜底，也不自动重放授权码；刷新保留换票身份，退出或切号时清理旧会话。完整规则见 [用户登录换票与 openId](./development-guide.md#用户登录换票与-openid)。
 
 本步骤仅本地初始化和构建，不上传、不创建远端仓库、不触发正式发版。用户要求正式发布时再走后端发布流程。
 

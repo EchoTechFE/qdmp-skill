@@ -36,7 +36,7 @@ node <Skill目录>/scripts/sop-context.mjs <加载版本> <场景编号列表> [
 
 Skill 自身更新在主会话前台执行，保留 stderr 进度。若宿主缓冲终端输出，检查前告知用户，等待期间同步实际阶段和耗时。进度行只反映执行过程，是否需要重新加载、切换渠道或展示更新摘要，以返回的 `update_notice` 为准。
 
-其他任务先运行 `node <实际 Skill 目录>/scripts/ensure-current.mjs ensure --host <实际宿主> --cwd <实际工作目录> --skill-dir <实际 Skill 目录> --loaded-version 1.1.34`。宿主用 `codex`、`claude-code` 或 `qoder`，目录均用现有的绝对路径。其他 IDE 的用户级独立安装使用 `--host generic`，仅维护当前 IDE 的全局 Skill，不调用其他宿主的插件管理器或收集引导。目录不支持时保留原安装，按 IDE 自身的用户级安装流程更新。保留本条指令里的版本，它表示当前会话读取的 Skill 版本。只读任务改用 `diagnose`。PATH 找不到 Node 时用实际宿主或版本管理器提供的 Node 可执行文件。检查目标取官方仓库已发布的最高稳定 GitHub Release（`vX.Y.Z`）。
+其他任务先运行 `node <实际 Skill 目录>/scripts/ensure-current.mjs ensure --host <实际宿主> --cwd <实际工作目录> --skill-dir <实际 Skill 目录> --loaded-version 1.1.35`。宿主用 `codex`、`claude-code` 或 `qoder`，目录均用现有的绝对路径。其他 IDE 的用户级独立安装使用 `--host generic`，仅维护当前 IDE 的全局 Skill，不调用其他宿主的插件管理器或收集引导。目录不支持时保留原安装，按 IDE 自身的用户级安装流程更新。保留本条指令里的版本，它表示当前会话读取的 Skill 版本。只读任务改用 `diagnose`。PATH 找不到 Node 时用实际宿主或版本管理器提供的 Node 可执行文件。检查目标取官方仓库已发布的最高稳定 GitHub Release（`vX.Y.Z`）。
 
 手动更新后也要执行上述检查。若返回 `global_skill`，以其中的目录和版本作为该 IDE 的全局入口，只有 active 为 true 才能确认当前会话已切换。
 
@@ -183,6 +183,8 @@ questions:
 
 本次范围包含后端时，读取配置详情见 [backend-operations.md](./knowledge/backend-operations.md)；纯前端在 `frontend/` 按 CLI 构建/关联流程操作，跳过后端凭据和 runtime 要求。
 
+**后端应用身份**：登录换票和获取应用令牌时，`appId` 只取根 `qdmp-config.json` 对应的运行时配置，逐字符保留平台分配的大小写。禁止用 `QDMP_APP_ID` 覆盖或兜底，也不从域名、`HOST` 或 `RELEASE` 反推。应用凭据中只有 `appSecret` 通过 `${QDMP_APP_SECRET}` 在运行时注入。配置缺失时按[凭据引导](./knowledge/backend-production.md#凭据引导与自动写入)处理。
+
 关键变量：
 - `projectRoot`：小程序根目录
 - `sourceDir`：`{projectRoot}/backend/`
@@ -231,7 +233,7 @@ questions:
 
 用户明确要求“真机调试 / 手机扫码运行”或“上传体验版 / 设置体验版”时，先运行 `node <实际 Skill 目录>/scripts/check-cli.mjs`，再按意图读取 [真机调试](./knowledge/development-guide.md#真机调试) 或 [设置体验版](./knowledge/development-guide.md#设置体验版)。这两类请求是前端操作，不自动部署后端。验证已部署的开发后端时，使用[本次 `deploymentId` 的真机联调步骤](./knowledge/project-workflows.md#开发后端与真机联调)。
 
-当前任务明确面向千岛小程序时，用户单独说「部署」或「发布」即可进入部署流程。先确定项目和范围，核对 CLI 是否支持 `deploy prepare --help`，再按[部署预检与确认](./knowledge/project-workflows.md#部署预检与确认)只读检查登录、AppID、应用权限和配置。AppSecret 通过 CLI 写入受保护的本地配置。已有部署授权时，准备完成后继续执行对应范围。
+当前任务明确面向千岛小程序时，用户单独说「部署」或「发布」即可进入部署流程。先确定项目和范围，核对 CLI 是否支持 `deploy prepare --help`，再按[部署预检与确认](./knowledge/project-workflows.md#部署预检与确认)只读检查登录、AppID、应用权限和配置。已有部署授权时，准备完成后继续执行对应范围。
 
 根据用户意图匹配操作：
 
